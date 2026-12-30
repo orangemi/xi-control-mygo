@@ -1,6 +1,6 @@
 # Xi Control MyGo 项目目标与需求评审
 
-**状态**　M0 只读原型已实现 · 2026-12-30 · [运行和验证说明](../README.md)
+**状态**　M0 只读原型已实现 · 2026-12-30 · [运行和验证说明](../README.zh-CN.md)
 
 **对标版本**　[Oksion/XiControl v0.21.0](https://github.com/Oksion/XiControl/releases/tag/v0.21.0)（2026-12-04，[db8168b](https://github.com/Oksion/XiControl/commit/db8168b3a54411b53c2bc507e98f599eb75fcc6b)）
 
