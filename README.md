@@ -14,7 +14,7 @@ A Windows tray app for Xiaomi and Redmi laptops. Check the current performance m
 
 ## Quick start
 
-If you already have the EXE, launch it to read your laptop's current state. To explore the panel without querying your hardware, launch it with `--source classic`.
+Download the Windows x64 EXE from [GitHub Releases](https://github.com/orangemi/xi-control-mygo/releases) and double-click it to read your laptop's current state. To explore the panel without querying your hardware, launch it with `--source classic`.
 
 To build from source, install [Go](https://go.dev/dl/) 1.27.5 or later and open a terminal at the repository root. Each setup below builds a single Windows executable with [MyGo Native UI](https://github.com/egoist/mygo). The app runs without WebView2 or a separate .NET installation.
 
@@ -83,6 +83,15 @@ Get-Content .\machine.json -Raw -Encoding UTF8 | ConvertFrom-Json | Select-Objec
 ```
 
 Check `ModeState` and `LimitState` separately. A successful mode query can coexist with an unsupported charge limit. Reports omit serial numbers and device instance IDs. Review the model and BIOS details before sharing.
+
+## Windows builds and releases
+
+Only a tag push or a manual run starts this workflow. Before publishing, GitHub Actions runs `go vet` and the Go tests on Windows, builds the EXE and verifies that it can export a Classic simulator report. Use a new tag for each version.
+
+- **Tag push** — Push any tag, for example `git tag v0.1.0` followed by `git push origin v0.1.0`.
+- **Manual release** — Open **Actions → Windows build and release → Run workflow** and select a branch. Enter `0.1.0` or `v0.1.0` to create `v0.1.0` at the selected commit. The default `auto` uses `git describe` (for example, `v0.1.0-3-gabcdef12`) or the short commit hash when there is no matching tag. If the tag already exists, enter a new version.
+
+GitHub Releases includes the tested EXE, its `.sha256` checksum and generated release notes. The tray tooltip shows the tag without its leading `v`.
 
 ## Development and verification
 

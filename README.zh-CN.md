@@ -14,7 +14,7 @@
 
 ## 快速开始
 
-已有 EXE 时，双击即可查看本机状态。想先体验界面、跳过本机检测，可以带上 `--source classic` 参数启动。
+从 [GitHub Releases](https://github.com/orangemi/xi-control-mygo/releases) 下载 Windows x64 EXE，双击即可查看本机状态。想先体验界面、跳过本机检测，可以带上 `--source classic` 参数启动。
 
 从源码构建需要安装 [Go](https://go.dev/dl/) 1.27.5 或更高版本。进入项目根目录，按开发环境选择下面一组命令。两种方式都会生成单个 Windows EXE，界面使用 [MyGo Native UI](https://github.com/egoist/mygo)，运行时无需 WebView2 或额外安装 .NET。
 
@@ -83,6 +83,15 @@ Get-Content .\machine.json -Raw -Encoding UTF8 | ConvertFrom-Json | Select-Objec
 ```
 
 请分别查看 `ModeState` 和 `LimitState`。有些机型能读取性能模式，但不支持读取充电上限。报告不含序列号和设备实例 ID，分享前仍建议检查机型与 BIOS 信息。
+
+## Windows 构建与发布
+
+只有推送标签或手动运行才会触发此工作流。发布前，GitHub Actions 会在 Windows 上运行 `go vet` 和 Go 测试，构建 EXE，并验证它能导出 Classic 模拟报告。每次发布请使用新标签。
+
+- **推送标签**　任意标签都会触发发布。例如先执行 `git tag v0.1.0`，再执行 `git push origin v0.1.0`。
+- **手动发布**　打开 **Actions → Windows build and release → Run workflow**，选择分支。输入 `0.1.0` 或 `v0.1.0`，即可在选定的提交上创建 `v0.1.0`。默认的 `auto` 使用 `git describe` 生成标签，例如 `v0.1.0-3-gabcdef12`。没有匹配标签时使用提交哈希短码。若标签已存在，请指定新版本。
+
+GitHub Release 提供通过验证的 EXE、对应的 `.sha256` 校验文件和自动生成的发布说明。托盘提示显示去掉开头 `v` 的版本号。
 
 ## 开发与验证
 

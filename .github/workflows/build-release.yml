@@ -1,0 +1,120 @@
+name: Windows build and release
+
+on:
+  push:
+    tags: ["**"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Use auto, or enter a version such as 0.1.0 or v0.1.0
+        required: true
+        default: auto
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and build Windows x64
+    runs-on: windows-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Resolve release tag
+        id: release
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            if [[ "$VERSION" == auto ]]; then
+              tag=$(git describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' \
+                --exclude '*-*-g*' --abbrev=8 --always)
+            else
+              number='(0|[1-9][0-9]*)'
+              pre='(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)'
+              semver="^v?$number\.$number\.$number(-$pre(\.$pre)*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$"
+              if [[ ! "$VERSION" =~ $semver ]]; then
+                echo "::error::Use auto or a semantic version such as v0.1.0."
+                exit 1
+              fi
+              tag="v${VERSION#v}"
+            fi
+            if git show-ref --verify --quiet "refs/tags/$tag"; then
+              echo "::error::Tag $tag already exists. Choose a new version."
+              exit 1
+            fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Vet
+        run: go vet -tags=mygo_nowebview ./...
+
+      - name: Test
+        run: go test -tags=mygo_nowebview ./...
+
+      - name: Build portable EXE
+        shell: bash
+        env:
+          CGO_ENABLED: "0"
+          GOARCH: amd64
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          version="${TAG#v}"
+          go build -trimpath -tags=mygo_nowebview \
+            -ldflags="-s -w -H=windowsgui -X main.version=${version:-$TAG}" \
+            -o build/xi-control-mygo.exe .
+
+      - name: Check the EXE with simulated hardware
+        shell: pwsh
+        run: |
+          $app = Start-Process .\build\xi-control-mygo.exe -ArgumentList '--source classic --report build/report.json' -PassThru -Wait
+          if ($app.ExitCode -ne 0) { throw "Report export failed with exit code $($app.ExitCode)" }
+          $report = Get-Content build/report.json -Raw | ConvertFrom-Json
+          if ($report.Source -ne 'classic') { throw "Expected the Classic simulator report" }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-x64
+          path: build/xi-control-mygo.exe
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-x64
+
+      - name: Publish EXE and SHA-256 checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          asset="xi-control-mygo-${TAG//[^a-zA-Z0-9._-]/-}-windows-x64.exe"
+          mv xi-control-mygo.exe "$asset"
+          sha256sum "$asset" > "$asset.sha256"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            args=(--verify-tag)
+          else
+            args=(--target "$GITHUB_SHA")
+          fi
+          gh release create --repo "$GITHUB_REPOSITORY" --title "Xi Control MyGo $TAG" \
+            --generate-notes "${args[@]}" -- "$TAG" "$asset" "$asset.sha256"
