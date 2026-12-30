@@ -370,3 +370,50 @@ func TestCurveBounds(t *testing.T) {
 		t.Fatal(q)
 	}
 }
+
+func TestConfirmedProfileSurvivesSaveError(t *testing.T) {
+	c, r := automationFixture(t)
+	c.cfg.Startup = "固定当前"
+	c.cfg.FixedMode = "静音"
+	c.save = func(settings) error { return errors.New("disk full") }
+	if err := c.performance(t.Context()); err == nil || c.r.Firmware.Mode != "静音" || !slices.Equal(r.modes, []string{"静音"}) {
+		t.Fatalf("saving preferences must not cause a second firmware write: %v, %v", err, r.modes)
+	}
+}
+
+type changedLid struct {
+	simulation
+	current *int
+	applied bool
+	writes  []int
+}
+
+func (s *changedLid) SetLid(_ string, _, want int) error {
+	s.writes = append(s.writes, want)
+	if want == 0 {
+		// Another app chose "do nothing" before our compare-and-set.
+		*s.current = 0
+		if s.applied {
+			return hw.ErrLidApplied
+		}
+		return hw.ErrChanged
+	}
+	return nil
+}
+func TestStaleLidSnapshotDoesNotClaimUserChange(t *testing.T) {
+	c, _ := automationFixture(t)
+	sys := &changedLid{current: c.r.Policy.LidAC}
+	c.sys = sys
+	if err := c.wake(true); !errors.Is(err, hw.ErrChanged) || len(sys.writes) != 1 || c.cfg.Lid.Plan != "" || c.state.Awake {
+		t.Fatalf("stale lid snapshot: %v, writes %v, record %+v", err, sys.writes, c.cfg.Lid)
+	}
+}
+
+func TestFailedLidActivationStillRestoresOwnWrite(t *testing.T) {
+	c, _ := automationFixture(t)
+	sys := &changedLid{current: c.r.Policy.LidAC, applied: true}
+	c.sys = sys
+	if err := c.wake(true); !errors.Is(err, hw.ErrLidApplied) || !slices.Equal(sys.writes, []int{0, 1}) || c.cfg.Lid.Plan != "" || c.state.Awake {
+		t.Fatalf("failed activation: %v, writes %v, record %+v", err, sys.writes, c.cfg.Lid)
+	}
+}

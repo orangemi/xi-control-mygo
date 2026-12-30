@@ -83,7 +83,9 @@ func (c *control) performance(ctx context.Context) error {
 	if err == nil || mode == "智能" || errors.Is(err, hw.ErrChanged) || ctx.Err() != nil {
 		return err
 	}
-	if c.r.Firmware.ModeState != hw.OK {
+	// A successful write can still return an error from persist. Do not
+	// replace a mode already confirmed by the firmware.
+	if c.r.Firmware.ModeState != hw.OK || c.r.Firmware.Mode == mode {
 		return err
 	}
 	if c.r.Firmware.Mode != "智能" {
@@ -185,7 +187,13 @@ func (c *control) wake(on bool) error {
 				return err
 			}
 			if err := c.sys.SetLid(p.Scheme, *p.LidAC, 0); err != nil {
-				return errors.Join(err, c.wake(false))
+				// Only undo a write that reached Windows. A failed precondition
+				// means the current value may belong to another application.
+				if errors.Is(err, hw.ErrLidApplied) {
+					return errors.Join(err, c.wake(false))
+				}
+				c.cfg.Lid = lidChange{}
+				return errors.Join(err, c.persist())
 			}
 			v := 0
 			p.LidAC = &v

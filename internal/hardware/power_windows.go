@@ -141,14 +141,17 @@ func (System) SetLid(plan string, before, want int) error {
 	sub, _ := windows.GUIDFromString(buttons)
 	key, _ := windows.GUIDFromString(lidSetting)
 	rc, _, _ := power.NewProc("PowerWriteACValueIndex").Call(0, uintptr(unsafe.Pointer(&scheme)), uintptr(unsafe.Pointer(&sub)), uintptr(unsafe.Pointer(&key)), uintptr(want))
-	if rc == 0 && plan == activeScheme() {
-		rc, _, _ = power.NewProc("PowerSetActiveScheme").Call(0, uintptr(unsafe.Pointer(&scheme)))
-	}
 	if rc != 0 {
 		return fmt.Errorf("接电合盖策略写入失败 (%d)", rc)
 	}
+	if plan == activeScheme() {
+		rc, _, _ = power.NewProc("PowerSetActiveScheme").Call(0, uintptr(unsafe.Pointer(&scheme)))
+		if rc != 0 {
+			return fmt.Errorf("%w (%d)", ErrLidApplied, rc)
+		}
+	}
 	if value := readIndex(plan, buttons, lidSetting, true); value == nil || *value != want {
-		return ErrChanged
+		return ErrLidApplied
 	}
 	return nil
 }
