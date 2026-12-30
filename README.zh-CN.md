@@ -4,7 +4,7 @@
 
 面向小米和 Redmi 笔记本的 Windows 托盘工具。打开快捷面板，就能查看当前性能模式、充电上限、触摸屏和触控板状态。没有对应机型，也可以用模拟设备体验操作。
 
-**v0.1.0 · M1 试用版 · Windows x64**　普通权限下只读，以管理员身份运行可控制支持的硬件。界面语言为简体中文。真实硬件写入和重启恢复仍待真机验收。
+**v0.2.0 · M2 试用版 · Windows x64**　普通权限下只读，以管理员身份运行可控制支持的硬件。界面语言为简体中文。真实硬件写入和重启恢复仍待真机验收。
 
 <p align="center">
   <a href="docs/panel.png"><img src="docs/panel.png" width="588" alt="Windows 上的 Classic 模拟面板，当前为智能模式，充电上限为 80%，触摸屏和触控板均已开启"></a>
@@ -56,6 +56,21 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -tags=mygo_nowebview 
 
 本机偏好和恢复记录保存在 `%APPDATA%\XiControlMyGo\settings.json`，其中可能包含设备实例 ID。清理配置前请先重新启用设备。必要时可在 Windows 设备管理器中启用对应的 HID 设备。模拟操作只保留在内存中。`--report` 始终只读，跳过自动恢复。
 
+## 电源与屏幕
+
+在 **Classic** 模拟场景中点击顶部滑杆图标打开设置。以下操作都可以在模拟设备上体验。
+
+| 设置页 | 试用步骤 |
+| --- | --- |
+| [电源](docs/power.png) | 为电池供电选择静音，点击 **插拔电源** 观察切换。也可固定当前模式或恢复上次手动选择。Windows 电源模式联动默认关闭，MiDeviceService 运行中或电源计划不兼容时会暂停。 |
+| [电池](docs/battery.png) | 将基础保护设为 60% 并应用，出行上限选 80%，点击 **开始出行**，再点两次 **电量 +5%**。达到 79% 后提醒，模拟拔电恢复 60%。出行目标为 100% 时等到充满。自定义声音支持未压缩的 PCM WAV 文件。 |
+| [屏幕](docs/screen.png) | 接电和电池可分别记忆亮度和设限。开启感光调节会停用固定记忆。Windows 自适应亮度开启时暂停感光调节与限亮。自动刷新率选取内屏最近档，**保持** 会记住当前供电下的轮换选择。 |
+| [曲线](docs/curve.png) | 先选择接电或电池曲线。拖动调整，双击添加，右键删除。也可用左右键选择，上下键调亮度，Shift 加左右键调光照，Insert 和 Delete 增删。 |
+
+**保持唤醒** 会临时调整接电合盖动作，停用或退出时恢复。若应用异常中断，请再次以管理员身份运行进行恢复。电池合盖策略保持不变。**关闭屏幕** 只发送一次熄屏请求。
+
+选择 **拒绝** 场景可以体验软件提醒。提醒无法停止充电。电池实时功率正值为充电，负值为放电，PD 协商功率单独显示。缺失读数以短横线或说明文字标注。
+
 ### 数据源
 
 面板底部和命令行参数 `--source` 提供相同的六种选择。只有 `live` 会查询 Windows 设备。
@@ -71,7 +86,7 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -tags=mygo_nowebview 
 
 ## 查看和导出硬件报告
 
-报告包含机型、主板、BIOS 版本、供电来源、电量、充电状态，以及触摸屏和触控板状态。还会检查内屏是否启用、背光是否可调，以及环境光传感器和 ACPI 温区是否可用。当前版本仅检测传感器接口的可用性。
+报告包含机型、主板、BIOS 版本、供电来源、电量、充电状态，以及触摸屏和触控板状态。还会检查内屏是否启用、背光是否可调，以及环境光传感器和 ACPI 温区是否可用。还会显示能读取到的电池容量、功率、亮度、照度和内屏刷新率。
 
 **如果看到“需要管理员权限”**，请从托盘退出程序，再右键单击 EXE，选择 **以管理员身份运行**。部分机型读取小米 MIFS 固件接口也需要提权。普通权限下仍可查看其他可读取的项目。
 
@@ -105,7 +120,7 @@ go vet -tags=mygo_nowebview ./...
 <details>
 <summary>运行 Windows 桌面窗口测试</summary>
 
-在有图形界面的 Windows 会话中运行。测试会打开 Classic 模拟面板，将面板截图保存至 `build/panel-windows.png`，确认关闭后窗口已收起，再记录设置窗口和无焦点提示浮层的截图并自动退出。
+在有图形界面的 Windows 会话中运行。测试会打开 Classic 模拟面板，将面板截图保存至 `build/panel-windows.png`，确认关闭后窗口已收起，再记录五个设置页和无焦点提示浮层的截图并自动退出。
 
 ```powershell
 go test -c -tags=mygo_nowebview -o build/ui-smoke.exe .
@@ -117,4 +132,4 @@ try { .\build\ui-smoke.exe } finally { Remove-Item Env:XI_SMOKE_CAPTURE }
 
 **已在 Xiaomi Book Pro 14（TM2424）上实测**普通权限和管理员权限下的读取行为，并验证了 Classic 固件读取和 Windows 快捷面板。Echo 已通过模拟数据验证。Windows 10、其他 BIOS 版本和多显示器环境仍待真机测试。
 
-界面与功能规划参考 [XiControl v0.21.0](https://github.com/Oksion/XiControl/tree/v0.21.0)。真机写入验收范围见 [M1 检查清单](docs/GOALS.md#m1)。
+界面与功能规划参考 [XiControl v0.21.0](https://github.com/Oksion/XiControl/tree/v0.21.0)。真机写入验收范围见 [M2 检查清单](docs/GOALS.md#m2)。

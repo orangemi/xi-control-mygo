@@ -21,7 +21,7 @@ const (
 	deadline = 12 * time.Second
 )
 
-var version = "0.1.0" // Set at build time with -X main.version.
+var version = "0.2.0" // Set at build time with -X main.version.
 
 func main() {
 	source := flag.String("source", "live", "live, classic, echo, missing, rejected, timeout")

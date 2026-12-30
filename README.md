@@ -4,7 +4,7 @@
 
 A Windows tray app for Xiaomi and Redmi laptops. Check the current performance mode, battery charge limit, and touch device status in one panel, or try the controls with simulated hardware.
 
-**v0.1.0 · M1 preview · Windows x64** — Run normally for read-only access, or run as administrator to control supported hardware. The UI is in Simplified Chinese. Real hardware writes and reboot recovery still need on-device validation.
+**v0.2.0 · M2 preview · Windows x64** — Run normally for read-only access, or run as administrator to control supported hardware. The UI is in Simplified Chinese. Real hardware writes and reboot recovery still need on-device validation.
 
 <p align="center">
   <a href="docs/panel.png"><img src="docs/panel.png" width="588" alt="Classic simulator on Windows showing Auto mode, an 80% charge limit, and both touch devices enabled"></a>
@@ -56,6 +56,21 @@ Quit the existing tray instance before switching privileges. Right-click the EXE
 
 Live preferences and recovery records are stored in `%APPDATA%\XiControlMyGo\settings.json`. This file can contain device instance IDs. Re-enable devices before removing it. If needed, use Windows Device Manager to re-enable the specific HID device. Simulators keep changes in memory. The `--report` command always runs read-only and skips restoration.
 
+## Power and display
+
+In **Classic**, open Settings with the sliders icon. All simulated changes stay in memory. Try these scenarios before enabling real controls.
+
+| Page | What to try |
+| --- | --- |
+| [电源 · Power](docs/power.png) | Choose a battery profile and click **插拔电源** to simulate unplugging. You can also keep the current mode fixed or restore your last manual choice. Windows power mode sync is opt-in and pauses if MiDeviceService is running or the active plan is incompatible. |
+| [电池 · Battery](docs/battery.png) | Apply a 60% base limit, select 80% for travel, then **开始出行**. Click **电量 +5%** twice. At 79% or above you get a reminder. Unplugging restores 60%. A 100% travel target waits for a full charge. Choose an uncompressed PCM WAV file for custom sound. |
+| [屏幕 · Display](docs/screen.png) | Set separate caps or memories for AC and battery. Automatic brightness replaces fixed memory. Windows adaptive brightness pauses both automatic dimming and the cap. Refresh rate control uses the nearest available internal display mode. **保持** keeps the chosen rate, **轮换** cycles through the selected subset. |
+| [曲线 · Light curves](docs/curve.png) | Select AC or battery. Drag points, double-click to add and right-click to remove. Use left/right to select, up/down for brightness, Shift + left/right for lux, and Insert/Delete to edit. |
+
+**保持唤醒** keeps the system awake and temporarily changes the AC lid action. Disable it or quit to restore the previous setting. If the process terminates unexpectedly, launch the app again as administrator. The battery lid policy stays unchanged. **关闭屏幕** sends a single display-off request.
+
+Use **拒绝** to test software reminders. A reminder cannot stop charging. Battery power is signed, with positive values for charging and negative values for discharge. PD negotiation is displayed separately. An unavailable reading appears as a dash or an explanatory message.
+
 ### Data sources
 
 The bottom row and the `--source` flag select the same six sources. Only `live` queries Windows.
@@ -71,7 +86,7 @@ The bottom row and the `--source` flag select the same six sources. Only `live` 
 
 ## Read and export a hardware report
 
-The report includes model, board, BIOS version, power source, battery level, charging state, and touchscreen and touchpad status. It also checks for an active internal display, backlight control, an ambient light sensor, and ACPI thermal zones. Sensor checks report availability only.
+The report includes model, board, BIOS version, power source, battery level, charging state, and touchscreen and touchpad status. It also checks for an active internal display, backlight control, an ambient light sensor, and ACPI thermal zones. The report includes available capacity, power, brightness, illuminance and internal display readings.
 
 **If you see 需要管理员权限 (administrator privileges required)**, quit from the tray and right-click the EXE → **Run as administrator**. Some models require elevation even to read the Xiaomi MIFS firmware interface. Other readings remain available without elevation.
 
@@ -105,7 +120,7 @@ go vet -tags=mygo_nowebview ./...
 <details>
 <summary>Run the Windows desktop smoke test</summary>
 
-On an interactive Windows desktop, this test opens the Classic simulator, captures the panel to `build/panel-windows.png`, checks that closing it hides the window, captures Settings and the non-activating overlay, and exits.
+On an interactive Windows desktop, this test opens the Classic simulator, captures the panel to `build/panel-windows.png`, checks that closing it hides the window, captures the five settings pages and the non-activating overlay, and exits.
 
 ```powershell
 go test -c -tags=mygo_nowebview -o build/ui-smoke.exe .
@@ -117,4 +132,4 @@ try { .\build\ui-smoke.exe } finally { Remove-Item Env:XI_SMOKE_CAPTURE }
 
 **Tested on Xiaomi Book Pro 14 (TM2424)** with and without administrator privileges. Classic firmware reads and the Windows panel were verified on this machine. Echo support has been tested with simulated replies. Windows 10, other BIOS versions, and multi-monitor setups still need hardware testing.
 
-The interface and feature roadmap follow [XiControl v0.21.0](https://github.com/Oksion/XiControl/tree/v0.21.0). See the [M1 verification checklist](docs/GOALS.md#m1) for outstanding hardware checks.
+The interface and feature roadmap follow [XiControl v0.21.0](https://github.com/Oksion/XiControl/tree/v0.21.0). See the [M2 verification checklist](docs/GOALS.md#m2) for outstanding hardware checks.

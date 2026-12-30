@@ -9,12 +9,12 @@ function FailureKind($failure) {
     return 'error'
 }
 
-function Packet([int]$verb, [int]$command, [int]$value=0) {
+function Packet([int]$verb, [int]$command, [int]$value=0, [int]$sub=2) {
     $data = [byte[]]::new(32)
     $data[1] = $verb
     $data[3] = $command
     if ($command -eq 0x10) {
-        $data[4] = 2
+        $data[4] = $sub
         $data[6] = $value
     } else {
         $data[4] = $value
@@ -68,6 +68,10 @@ try {
     if ($null -ne $mi) {
         Snapshot
         if ($op -in 8,16) { $result.Outcome = ApplySetting }
+        if ($sensors -and $result.Mode[1] -eq 0x80) {
+            try { $result.Adapter = Packet 0xFA 16 0 6 } catch {}
+            try { $result.Health = Packet 0xFA 16 0 1 } catch {}
+        }
     }
 } catch { $result.Status = FailureKind $_ }
 $result | ConvertTo-Json -Compress

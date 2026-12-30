@@ -9,7 +9,7 @@ import (
 	hw "github.com/orangemi/xi-control-mygo/internal/hardware"
 )
 
-const width, height = 588, 354
+const width, height = 588, 404
 
 type palette struct{ card, cell, hover, border, text, dim s.Color }
 
@@ -190,6 +190,30 @@ func (a *panel) controls(p palette, r *hw.Report) {
 						ui.Text(status).Style(s.FontSize(11), s.TextColor(p.dim))
 					})
 				})
+			}
+		})
+		row().Children(func() {
+			action := func(label, name string, active bool) {
+				bg, fg := p.cell, p.dim
+				if active {
+					bg = p.cell.Mix(blue, 0.22)
+					fg = p.text
+				}
+				p.button(label, func() { a.dispatch(name) }).Style(s.Height(36), s.Width(0), s.Grow(1), s.Background(bg), s.Radius(9)).Children(func() { ui.Text(label).Style(s.TextColor(fg), s.FontSize(12)) })
+			}
+			if f.LimitState == hw.OK {
+				label := "出行充电"
+				if cfg.Traveling {
+					label = "取消出行"
+				}
+				action(label, "出行", cfg.Traveling)
+			}
+			if !cfg.HideAwake {
+				action("保持唤醒", "唤醒", a.state.Awake)
+			}
+			action("关闭屏幕", "熄屏", false)
+			if !cfg.HideRate && len(r.Display.Rates) > 1 {
+				action(fmt.Sprintf("自动 · %d Hz", r.Display.Hz), "自动刷新率", cfg.AutoRate)
 			}
 		})
 	})

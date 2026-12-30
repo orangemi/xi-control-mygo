@@ -59,5 +59,23 @@ func (s simulator) Read(ctx context.Context) Report {
 		}
 		raw = reply{Status: Timeout}
 	}
-	return Report{Source: string(s), Time: time.Now(), Inventory: inv, Firmware: decode(raw)}
+	f := decode(raw)
+	bright, lux, full, design, cycles, mw := 65, 240.0, 57200, 62000, 86, 18400
+	lid, adaptive := 1, false
+	inv.Boot = "demo"
+	for i := range inv.Devices {
+		inv.Devices[i].Instance = "demo-" + inv.Devices[i].Kind
+	}
+	inv.Environment = Environment{Bright: &bright, FullMWh: &full, DesignMWh: &design, Cycles: &cycles, BatteryMW: &mw,
+		Display: Display{Name: "internal", Width: 2880, Height: 1800, Depth: 32, Hz: 120, Rates: []int{60, 90, 120}},
+		Policy:  Policy{Scheme: BalancedPlan, Overlay: "平衡", Service: "stopped", Adaptive: &adaptive, LidAC: &lid}}
+	if inv.Light == OK {
+		inv.Lux = &lux
+	}
+	if Scenario(s) == Classic {
+		f.AdapterKnown = true
+		f.AdapterWatts = 65
+		f.Health = 92
+	}
+	return Report{Source: string(s), Time: time.Now(), Inventory: inv, Firmware: f}
 }

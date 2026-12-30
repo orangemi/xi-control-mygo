@@ -12,10 +12,12 @@ import (
 )
 
 type control struct {
-	io   hw.Controller
-	save func(settings) error
-	cfg  settings
-	r    hw.Report
+	io    hw.Controller
+	sys   hw.Platform
+	state session
+	save  func(settings) error
+	cfg   settings
+	r     hw.Report
 }
 
 func (c *control) persist() error {
@@ -32,7 +34,7 @@ func (c *control) firmware(ctx context.Context, mode string, limit int, manual b
 		if before.ModeState != hw.OK {
 			return errors.New(before.ModeLabel())
 		}
-		if !slices.Contains(c.cfg.visible(r, supply(r)), mode) {
+		if manual && !slices.Contains(c.cfg.visible(r, supply(r)), mode) {
 			return errors.New("当前供电下模式不可见")
 		}
 	} else if before.LimitState != hw.OK {
@@ -41,6 +43,10 @@ func (c *control) firmware(ctx context.Context, mode string, limit int, manual b
 	next, err := c.io.Firmware(ctx, before, mode, limit)
 	r.Firmware = next
 	if err != nil {
+		if mode == "" && errors.Is(err, hw.ErrRejected) {
+			c.cfg.ChargeRejected = true
+			return errors.Join(err, c.persist())
+		}
 		if mode != "" && manual && r.Online != nil && errors.Is(err, hw.ErrRejected) {
 			c.cfg.Rejected[supply(r)] |= bit(mode)
 			return errors.Join(err, c.persist())
@@ -48,11 +54,21 @@ func (c *control) firmware(ctx context.Context, mode string, limit int, manual b
 		return err
 	}
 	if mode != "" {
-		c.cfg.Rejected[supply(r)] &= ^bit(mode)
+		if manual {
+			c.cfg.LastMode = mode
+		}
+		c.cfg.Rejected[supply(r)] &^= bit(mode)
 	} else {
+		c.cfg.ChargeRejected = false
+		c.cfg.SoftAlert = false
+		c.cfg.Traveling = false
+		c.cfg.TravelNotified = false
 		c.cfg.Target = limit
 		if limit < 100 {
 			c.cfg.Threshold = limit
+			if c.cfg.TravelGoal <= limit {
+				c.cfg.TravelGoal = 100
+			}
 		}
 	}
 	return c.persist()
@@ -162,10 +178,11 @@ func (c *control) reconcile(ctx context.Context, boot, restoreCharge bool) error
 			issues = append(issues, err)
 		}
 	}
-	if target := c.cfg.Target; restoreCharge && target != 0 && c.r.Firmware.Limit != target {
-		if err := c.firmware(ctx, "", target, false); err != nil {
-			issues = append(issues, err)
-		}
+	if boot && c.cfg.Lid.Plan != "" {
+		issues = append(issues, c.wake(false))
+	}
+	if restoreCharge {
+		issues = append(issues, c.restoreLimit(ctx), c.performance(ctx), c.syncOverlay())
 	}
 	return errors.Join(issues...)
 }
@@ -174,6 +191,39 @@ func (c *control) perform(ctx context.Context, action string) (string, error) {
 	r := &c.r
 	r.Time = time.Now()
 	switch action {
+	case "出行":
+		err := c.travel(ctx, !c.cfg.Traveling)
+		return "充电上限 · " + r.Firmware.LimitLabel(), err
+	case "唤醒":
+		if c.cfg.HideAwake {
+			return "", errors.New("功能已隐藏")
+		}
+		err := c.wake(!c.state.Awake)
+		if c.state.Awake {
+			return "保持唤醒已开启", err
+		}
+		return "保持唤醒已关闭", err
+	case "熄屏":
+		return "", c.sys.ScreenOff()
+	case "轮换":
+		err := c.rate(true)
+		return fmt.Sprintf("内屏 · %d Hz", r.Display.Hz), err
+	case "自动刷新率":
+		if c.cfg.HideRate {
+			return "", errors.New("功能已隐藏")
+		}
+		c.cfg.AutoRate = !c.cfg.AutoRate
+		if c.cfg.AutoRate {
+			if err := c.rate(false); err != nil {
+				c.cfg.AutoRate = false
+				return "", err
+			}
+		}
+		label := "已关闭"
+		if c.cfg.AutoRate {
+			label = "已开启"
+		}
+		return "自动刷新率" + label, c.persist()
 	case "touchscreen", "touchpad":
 		if c.cfg.touch(action).Hidden {
 			return "", errors.New("该功能已隐藏")
@@ -186,6 +236,10 @@ func (c *control) perform(ctx context.Context, action string) (string, error) {
 		err := c.device(ctx, action, enable)
 		return deviceName(action) + r.DeviceStatus(action), err
 	case "保护", "充满":
+		if action == "保护" && c.cfg.Traveling {
+			err := c.travel(ctx, false)
+			return "充电上限 · " + r.Firmware.LimitLabel(), err
+		}
 		limit := c.cfg.Threshold
 		if action == "充满" {
 			limit = 100
@@ -194,6 +248,9 @@ func (c *control) perform(ctx context.Context, action string) (string, error) {
 		return "充电上限 · " + r.Firmware.LimitLabel(), err
 	default:
 		err := c.firmware(ctx, action, 0, true)
+		if err == nil {
+			err = c.syncOverlay()
+		}
 		return "性能模式 · " + r.Firmware.ModeLabel(), err
 	}
 }

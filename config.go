@@ -21,6 +21,7 @@ type touchPref struct {
 	Owned           ownership
 }
 type settings struct {
+	automation
 	Threshold int
 	// Zero leaves the existing firmware policy alone until the user chooses one.
 	Target           int
@@ -35,7 +36,7 @@ type settings struct {
 }
 
 func defaults() settings {
-	return settings{Threshold: 80, HoldMS: 400, DoubleMS: 300, OSDMS: 2800, Theme: "深色"}
+	return settings{automation: newAutomation(), Threshold: 80, HoldMS: 400, DoubleMS: 300, OSDMS: 2800, Theme: "深色"}
 }
 func (c *settings) touch(kind string) *touchPref {
 	if kind == "touchscreen" {
@@ -64,7 +65,7 @@ func loadSettings() (settings, error) {
 	if err != nil {
 		return c, err
 	}
-	if json.Unmarshal(data, &c) != nil || !slices.Contains(hw.Thresholds, c.Threshold) ||
+	if json.Unmarshal(data, &c) != nil || !c.automation.valid() || !slices.Contains(hw.Thresholds, c.Threshold) ||
 		(c.Target != 0 && c.Target != 100 && c.Target != c.Threshold) ||
 		c.HoldMS < 0 || c.HoldMS > 2000 || c.DoubleMS < 0 || c.DoubleMS > 1000 || c.OSDMS < 500 || c.OSDMS > 10000 {
 		return defaults(), fmt.Errorf("配置损坏，已停用写入")
@@ -120,11 +121,16 @@ func (c *settings) identify(r *hw.Report) {
 	}
 	if c.Board != "" && r.Board != c.Board {
 		c.Target = 0
+		c.Traveling = false
+		c.LastMode = ""
+		c.Changes = [2]overlayChange{}
+		c.Lid = lidChange{}
 		c.Screen.Owned = ownership{}
 		c.Pad.Owned = ownership{}
 	}
 	if c.BIOS != r.BIOS || c.Board != r.Board {
 		c.Rejected = [2]uint8{}
+		c.ChargeRejected = false
 	}
 	c.Board, c.BIOS = r.Board, r.BIOS
 }

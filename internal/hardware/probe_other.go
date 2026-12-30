@@ -17,3 +17,13 @@ func (System) Firmware(context.Context, Firmware, string, int) (Firmware, error)
 }
 func (System) Toggle(context.Context, Device, bool, bool) (Device, error) { return Device{}, ErrAccess }
 func WatchMi(context.Context, func(string))                               {}
+
+func (System) SetLid(string, int, int) error                 { return ErrAccess }
+func (System) SetOverlay(bool, Policy, string) error         { return ErrAccess }
+func (System) SetRate(Display, int) error                    { return ErrAccess }
+func (System) SetBrightness(context.Context, int, int) error { return ErrAccess }
+func (System) ScreenOff() error                              { return ErrAccess }
+func ReadLid(string) *int                                    { return nil }
+func PlayAlert(string) error                                 { return ErrAccess }
+
+func Samples(context.Context, bool, func(Sample)) {}

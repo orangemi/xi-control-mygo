@@ -59,6 +59,8 @@ func systemProbe() Reader {
 			if state := query(ctx, inventoryScript, &inv); state != OK {
 				return Inventory{HID: state, Issues: []string{"设备检测" + state.String()}}
 			}
+			inv.Display = display()
+			inv.Policy = policy(inv.Online)
 			inv.HID = OK
 			var err error
 			inv.Devices, err = collections(nil)
@@ -70,7 +72,7 @@ func systemProbe() Reader {
 		},
 		Firmware: func(ctx context.Context) Firmware {
 			var raw reply
-			if state := query(ctx, firmwareScript, &raw); state != OK {
+			if state := query(ctx, "$sensors=$true\n"+firmwareScript, &raw); state != OK {
 				return unavailable(state)
 			}
 			return decode(raw)
@@ -92,5 +94,7 @@ func (System) Firmware(ctx context.Context, before Firmware, mode string, limit 
 	if s := query(ctx, vars+firmwareScript, &raw); s != OK {
 		return unavailable(s), fmt.Errorf("写入结果未知 · %s", s)
 	}
-	return verify(before, raw, mode, limit)
+	f, err := verify(before, raw, mode, limit)
+	f.AdapterKnown, f.AdapterWatts, f.Health = before.AdapterKnown, before.AdapterWatts, before.Health
+	return f, err
 }
