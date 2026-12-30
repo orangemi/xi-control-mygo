@@ -4,7 +4,7 @@
 
 面向小米和 Redmi 笔记本的 Windows 托盘工具。打开快捷面板，就能查看当前性能模式、充电上限、触摸屏和触控板状态。没有对应机型，也可以用模拟设备体验操作。
 
-**v0.2.0 · M2 试用版 · Windows x64**　普通权限下只读，以管理员身份运行可控制支持的硬件。界面语言为简体中文。真实硬件写入和重启恢复仍待真机验收。
+**v0.3.0-dev · M3 开发中 · Windows x64**　普通权限下只读，以管理员身份运行可控制支持的硬件。界面语言为简体中文。真实硬件写入和重启恢复仍待真机验收。
 
 <p align="center">
   <a href="docs/panel.png"><img src="docs/panel.png" width="588" alt="Windows 上的 Classic 模拟面板，当前为智能模式，充电上限为 80%，触摸屏和触控板均已开启"></a>
@@ -14,7 +14,7 @@
 
 ## 快速开始
 
-从 [GitHub Releases](https://github.com/orangemi/xi-control-mygo/releases) 下载 Windows x64 EXE，双击即可查看本机状态。想先体验界面、跳过本机检测，可以带上 `--source classic` 参数启动。
+体验新增监视器和按键映射，请按下方步骤从当前分支构建。使用已发布版本，可以从 [GitHub Releases](https://github.com/orangemi/xi-control-mygo/releases) 下载 Windows x64 EXE，双击即可查看本机状态。想先体验界面、跳过本机检测，可以带上 `--source classic` 参数启动。
 
 从源码构建需要安装 [Go](https://go.dev/dl/) 1.27.5 或更高版本。进入项目根目录，按开发环境选择下面一组命令。两种方式都会生成单个 Windows EXE，界面使用 [MyGo Native UI](https://github.com/egoist/mygo)，运行时无需 WebView2 或额外安装 .NET。
 
@@ -55,6 +55,18 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -tags=mygo_nowebview 
 | Mi 键 | 单击循环可见模式，300 毫秒内双击切换限充，长按 400 毫秒打开面板。双击和长按可独立调整或关闭，依赖厂商提供的 `HID_EVENT20` 事件。 |
 
 本机偏好和恢复记录保存在 `%APPDATA%\XiControlMyGo\settings.json`，其中可能包含设备实例 ID。清理配置前请先重新启用设备。必要时可在 Windows 设备管理器中启用对应的 HID 设备。模拟操作只保留在内存中。`--report` 始终只读，跳过自动恢复。
+
+## 监视器与按键
+
+点击快捷面板顶部的折线图标，或右键托盘选择 **监视器**。双击图表可以在曲线、[紧凑横条](docs/compact.png)和[单指标大字](docs/large.png)之间切换。右键图表可选择大字视图和第二托盘图标共用的指标。
+
+<p align="center">
+  <a href="docs/monitor.png"><img src="docs/monitor.png" width="568" alt="Classic 模拟源中的 CPU、内存、GPU、NPU、电池功率与温度曲线"></a>
+</p>
+
+- 在[监控](docs/meters.png)页打开 **第二托盘图标**，关闭窗口后仍可查看读数，悬停显示精确值与单位。图标默认关闭。窗口和图标共享最近 60 个采样点，两者都关闭后停止监视器采样。
+- 默认每 2 秒采样一次，可选 1、2、5 或 10 秒。**热点** 显示可用传感器中的最高温度，达到 85 °C 时标红。缺失值显示短横线，曲线留空。基础数据来自 Windows 性能计数器、电池报告和 ACPI，运行中的 LibreHardwareMonitor 或 OpenHardwareMonitor WMI 服务可提供额外读数。
+- 在[按键](docs/keys.png)页为 Mi 三种手势、设置键、AI 键和投影键分配 21 种内置动作。快捷面板打开时，设置键固定切换限充。Classic 中点击 **试用** 可在内存中验证绑定，Windows 快捷键只显示提示。实体键需要机型固件支持，并以管理员身份运行本机模式。
 
 ## 电源与屏幕
 
@@ -120,7 +132,7 @@ go vet -tags=mygo_nowebview ./...
 <details>
 <summary>运行 Windows 桌面窗口测试</summary>
 
-在有图形界面的 Windows 会话中运行。测试会打开 Classic 模拟面板，将面板截图保存至 `build/panel-windows.png`，确认关闭后窗口已收起，再记录五个设置页和无焦点提示浮层的截图并自动退出。
+在有图形界面的 Windows 会话中运行。测试会打开 Classic 模拟面板，将面板截图保存至 `build/panel-windows.png`，确认关闭后窗口已收起，再记录七个设置页、无焦点提示浮层和三种监视器布局的截图。最后检查关闭监视器后仅托盘采样，以及关闭图标后采样停止。
 
 ```powershell
 go test -c -tags=mygo_nowebview -o build/ui-smoke.exe .
@@ -132,4 +144,4 @@ try { .\build\ui-smoke.exe } finally { Remove-Item Env:XI_SMOKE_CAPTURE }
 
 **已在 Xiaomi Book Pro 14（TM2424）上实测**普通权限和管理员权限下的读取行为，并验证了 Classic 固件读取和 Windows 快捷面板。Echo 已通过模拟数据验证。Windows 10、其他 BIOS 版本和多显示器环境仍待真机测试。
 
-界面与功能规划参考 [XiControl v0.21.0](https://github.com/Oksion/XiControl/tree/v0.21.0)。真机写入验收范围见 [M2 检查清单](docs/GOALS.md#m2)。
+界面与功能规划参考 [XiControl v0.21.0](https://github.com/Oksion/XiControl/tree/v0.21.0)。验收范围见 [M2 检查清单](docs/GOALS.md#m2)和 [M3 进展](docs/GOALS.md#m3)。

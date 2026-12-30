@@ -4,7 +4,7 @@
 
 A Windows tray app for Xiaomi and Redmi laptops. Check the current performance mode, battery charge limit, and touch device status in one panel, or try the controls with simulated hardware.
 
-**v0.2.0 · M2 preview · Windows x64** — Run normally for read-only access, or run as administrator to control supported hardware. The UI is in Simplified Chinese. Real hardware writes and reboot recovery still need on-device validation.
+**v0.3.0-dev · M3 in progress · Windows x64** — Run normally for read-only access, or run as administrator to control supported hardware. The UI is in Simplified Chinese. Real hardware writes and reboot recovery still need on-device validation.
 
 <p align="center">
   <a href="docs/panel.png"><img src="docs/panel.png" width="588" alt="Classic simulator on Windows showing Auto mode, an 80% charge limit, and both touch devices enabled"></a>
@@ -14,7 +14,7 @@ A Windows tray app for Xiaomi and Redmi laptops. Check the current performance m
 
 ## Quick start
 
-Download the Windows x64 EXE from [GitHub Releases](https://github.com/orangemi/xi-control-mygo/releases) and double-click it to read your laptop's current state. To explore the panel without querying your hardware, launch it with `--source classic`.
+For the new monitor and key bindings, build this branch from source. For a published version, download the Windows x64 EXE from [GitHub Releases](https://github.com/orangemi/xi-control-mygo/releases) and double-click it to read your laptop's current state. To explore the panel without querying your hardware, launch it with `--source classic`.
 
 To build from source, install [Go](https://go.dev/dl/) 1.27.5 or later and open a terminal at the repository root. Each setup below builds a single Windows executable with [MyGo Native UI](https://github.com/egoist/mygo). The app runs without WebView2 or a separate .NET installation.
 
@@ -55,6 +55,18 @@ Quit the existing tray instance before switching privileges. Right-click the EXE
 | Mi key | Tap to cycle visible modes, double-tap within 300 ms to switch charging, or hold for 400 ms to show the panel. Change or disable the timers in Settings. Requires the vendor’s `HID_EVENT20` events. |
 
 Live preferences and recovery records are stored in `%APPDATA%\XiControlMyGo\settings.json`. This file can contain device instance IDs. Re-enable devices before removing it. If needed, use Windows Device Manager to re-enable the specific HID device. Simulators keep changes in memory. The `--report` command always runs read-only and skips restoration.
+
+## Monitor and key bindings
+
+Click the graph icon in the panel or choose **监视器** from the tray menu. Double-click a chart to cycle through the full view, [compact strip](docs/compact.png) and [large readout](docs/large.png). Right-click a chart to choose the metric for the large readout and the optional tray icon.
+
+<p align="center">
+  <a href="docs/monitor.png"><img src="docs/monitor.png" width="568" alt="Classic simulator showing CPU, memory, GPU, NPU, battery power and temperature histories"></a>
+</p>
+
+- In [监控 · Monitor](docs/meters.png), enable **第二托盘图标** to keep a reading visible after closing the monitor. Hover for the value and unit. The icon is off by default. The window and icon share the last 60 samples and stop sampling when both close.
+- The default interval is two seconds. Pick 1, 2, 5 or 10 seconds. **热点** shows the highest available temperature. Readings from 85 °C turn red. Missing values appear as dashes and gaps. Windows counters, battery reports and ACPI provide the basic readings. Running LibreHardwareMonitor or OpenHardwareMonitor WMI providers can supply extra sensors.
+- In [按键 · Keys](docs/keys.png), assign 21 built-in actions to three Mi gestures and the Settings, AI and Projection keys. With the panel open, the Settings key always toggles charge protection. In Classic, **试用** tests a binding in memory. Windows shortcuts only show a preview. Physical keys require supported firmware and an elevated live session.
 
 ## Power and display
 
@@ -120,7 +132,7 @@ go vet -tags=mygo_nowebview ./...
 <details>
 <summary>Run the Windows desktop smoke test</summary>
 
-On an interactive Windows desktop, this test opens the Classic simulator, captures the panel to `build/panel-windows.png`, checks that closing it hides the window, captures the five settings pages and the non-activating overlay, and exits.
+On an interactive Windows desktop, this test opens the Classic simulator, captures the panel to `build/panel-windows.png`, checks that closing it hides the window, captures seven settings pages, the non-activating overlay and all three monitor layouts, then checks that tray-only sampling stops when the icon is disabled.
 
 ```powershell
 go test -c -tags=mygo_nowebview -o build/ui-smoke.exe .
@@ -132,4 +144,4 @@ try { .\build\ui-smoke.exe } finally { Remove-Item Env:XI_SMOKE_CAPTURE }
 
 **Tested on Xiaomi Book Pro 14 (TM2424)** with and without administrator privileges. Classic firmware reads and the Windows panel were verified on this machine. Echo support has been tested with simulated replies. Windows 10, other BIOS versions, and multi-monitor setups still need hardware testing.
 
-The interface and feature roadmap follow [XiControl v0.21.0](https://github.com/Oksion/XiControl/tree/v0.21.0). See the [M2 verification checklist](docs/GOALS.md#m2) for outstanding hardware checks.
+The interface and feature roadmap follow [XiControl v0.21.0](https://github.com/Oksion/XiControl/tree/v0.21.0). See the [M2 verification checklist](docs/GOALS.md#m2) and [M3 progress](docs/GOALS.md#m3) for outstanding hardware checks.

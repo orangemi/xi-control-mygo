@@ -64,7 +64,7 @@ func TestMain(m *testing.M) {
 						return
 					}
 					if name == "settings-windows.png" {
-						for page, file := range map[string]string{"电源": "power", "电池": "battery", "屏幕": "screen", "曲线": "curve"} {
+						for page, file := range map[string]string{"电源": "power", "电池": "battery", "屏幕": "screen", "曲线": "curve", "监控": "meters", "按键": "keys"} {
 							app.page.Set(page)
 							data, err := window.CapturePage()
 							if err != nil {
@@ -81,6 +81,31 @@ func TestMain(m *testing.M) {
 				}
 				if seen != 2 {
 					failure = fmt.Errorf("missing settings or overlay")
+					return
+				}
+				d := app.monitor
+				d.open()
+				for layout, name := range []string{"monitor", "compact", "large"} {
+					app.configure(func(c *settings) { c.Meters.Layout = layout })
+					data, err := d.window.CapturePage()
+					if err != nil {
+						failure = err
+						return
+					}
+					if err = os.WriteFile(filepath.Join(filepath.Dir(path), name+"-windows.png"), data, 0600); err != nil {
+						failure = err
+						return
+					}
+				}
+				app.configure(func(c *settings) { c.Meters.Tray = true })
+				d.window.Close()
+				if d.icon == nil || d.cancel == nil || d.window.IsVisible() {
+					failure = fmt.Errorf("monitor did not keep tray-only sampling")
+					return
+				}
+				app.configure(func(c *settings) { c.Meters.Tray = false })
+				if d.cancel != nil || d.icon != nil {
+					failure = fmt.Errorf("monitor stayed active without consumers")
 				}
 			})
 		})

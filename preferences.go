@@ -17,7 +17,7 @@ import (
 
 func (a *panel) tabs(p palette) {
 	row().Children(func() {
-		for _, tab := range []string{"常规", "电源", "电池", "屏幕", "曲线"} {
+		for _, tab := range []string{"常规", "电源", "电池", "屏幕", "曲线", "监控", "按键"} {
 			bg, fg := p.cell, p.dim
 			if a.page.Get() == tab {
 				bg, fg = p.card.Mix(blue, .23), p.text
@@ -58,6 +58,61 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 	}
 	sim := a.source.Get() != hw.Live
 	switch page {
+	case "监控":
+		line("监视器", func() {
+			option("打开监视器", "打开监视器", false, a.monitor.open)
+			option("第二托盘图标", "第二托盘图标", c.Meters.Tray, func() { a.configure(func(v *settings) { v.Meters.Tray = !v.Meters.Tray }) })
+		})
+		note("点击指标图标打开监视器，右键选择指标。关闭窗口和图标后自动停止采样。")
+		rule()
+		line("默认视图", func() {
+			for i, label := range layoutNames {
+				option("视图"+label, label, c.Meters.Layout == i, func() { a.configure(func(v *settings) { v.Meters.Layout = i }) })
+			}
+		})
+		line("大字与托盘", func() {
+			for _, name := range meterNames {
+				option("指标"+name, name, c.Meters.Metric == name, func() { a.configure(func(v *settings) { v.Meters.Metric = name }) })
+			}
+		})
+		line("温度来源", func() {
+			names := slices.Clone(a.monitor.sensors.Get())
+			if c.Meters.Sensor != "" && !slices.Contains(names, c.Meters.Sensor) {
+				names = append(names, c.Meters.Sensor)
+			}
+			choose("温度来源", labelOr(c.Meters.Sensor, "热点"), append([]string{"热点"}, names...), func(name string) {
+				if name == "热点" {
+					name = ""
+				}
+				a.configure(func(v *settings) { v.Meters.Sensor = name })
+			})
+		})
+		note("热点取可用传感器中的最高温度。打开监视器采样后可选单个传感器。")
+		rule()
+		line("刷新间隔", func() {
+			for _, sec := range []int{1, 2, 5, 10} {
+				label := fmt.Sprintf("%d 秒", sec)
+				option("间隔"+label, label, c.Meters.Seconds == sec, func() { a.configure(func(v *settings) { v.Meters.Seconds = sec }) })
+			}
+		})
+		note("最多保留最近 60 个采样点。缺失的指标显示为短横线，温度达到 85 °C 时标红。")
+	case "按键":
+		note("使用下拉菜单分配动作。Mi 键的双击与长按时间可以在常规页调整。")
+		for i, title := range keyNames {
+			if i == 3 {
+				rule()
+			}
+			line(title, func() {
+				choose(title, c.Bindings[i], actions, func(action string) { a.configure(func(v *settings) { v.Bindings[i] = action }) })
+				if sim {
+					option("模拟"+title, "试用", false, func() { a.trigger(i) })
+				}
+			})
+		}
+		line("恢复默认", func() {
+			option("重置按键", "重置按键", false, func() { a.configure(func(v *settings) { v.Bindings = defaultBindings() }) })
+		})
+		note("快捷面板打开时，设置键固定切换限充。模拟试用不会调用 Windows 系统快捷键。")
 	case "电源":
 		line("启动与插拔", func() {
 			for _, mode := range []string{"不更改", "恢复上次", "固定当前", "按供电"} {
@@ -293,7 +348,7 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 			note("未找到支持多档刷新率的独立内屏")
 		}
 	}
-	if sim {
+	if sim && page != "按键" && page != "监控" {
 		line("模拟操作", func() {
 			option("插拔电源", "插拔电源", false, func() { a.demoEvent("power") })
 			if page == "电池" {

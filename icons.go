@@ -23,6 +23,7 @@ var icons = map[string]*ui.SVG{
 	"全速":          glyph(`<path fill="#f15245" d="M14 14Q7 13 2 24L13 23ZM25 25Q25 34 15 38L16 26Z"/><path fill="#ffac30" d="M12 28Q4 27 3 37Q14 36 12 28Z"/><path fill="#dadfe8" d="M9 23Q15 6 37 3Q35 23 17 30Z"/><path fill="#ef5349" d="M25 6Q31 3 37 3L34 15Z"/><circle cx="23" cy="17" r="4.5" fill="#418dd6"/>`),
 	"touchscreen": glyph(`<rect x="2" y="4" width="36" height="25" rx="4" fill="#419ded"/><path d="M9 33H30M16 29H24" stroke="#8aadc7" stroke-width="3"/><path fill="#f3bf76" d="M24 31L18 17Q19 13 22 16L26 23L33 22L38 32L30 38Z"/>`),
 	"touchpad":    glyph(`<rect x="2" y="5" width="36" height="27" rx="5" fill="#459dec"/><path fill="none" stroke="#abdfff" stroke-width="2" d="M10 20A10 10 0 1 1 30 20M15 20A5 5 0 1 1 25 20"/><path fill="#f7c17b" d="M19 32L18 18Q20 15 22 18L24 24L32 24L35 34L26 39Z"/>`),
+	"监视器":         line("M4 6H36V30H4ZM11 35H29M20 30V35M8 20H13L17 12L22 25L26 18H32"),
 	"设置":          line("M5 10H12M20 10H35M5 20H22M30 20H35M5 30H12M20 30H35M12 10A4 4 0 1 0 20 10A4 4 0 1 0 12 10M22 20A4 4 0 1 0 30 20A4 4 0 1 0 22 20M12 30A4 4 0 1 0 20 30A4 4 0 1 0 12 30"),
 	"报告":          line("M10 5H30V35H10ZM15 13H25M15 20H25M15 27H21"),
 	"返回":          line("M33 20H6L18 8M6 20L18 32"),

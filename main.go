@@ -21,7 +21,7 @@ const (
 	deadline = 12 * time.Second
 )
 
-var version = "0.2.0" // Set at build time with -X main.version.
+var version = "0.3.0-dev" // Set at build time with -X main.version.
 
 func main() {
 	source := flag.String("source", "live", "live, classic, echo, missing, rejected, timeout")
@@ -92,7 +92,6 @@ func modeIcon(mode string, darkTaskbar bool) []byte {
 
 func start(initial hw.Scenario) (*mygo.Window, *panel) {
 	app := newPanel()
-	app.running = true
 	app.admin = hw.Elevated()
 	app.systemDark = mygo.Theme.IsDark()
 	app.live, app.configErr = loadSettings()
@@ -144,8 +143,11 @@ func start(initial hw.Scenario) (*mygo.Window, *panel) {
 		}
 	})
 	app.showPanel = func() { show(false) }
+	app.panelVisible = win.IsVisible
 	app.desktop(tray, show)
+	app.running = true
 	app.scan(initial)
+	app.monitor.sync()
 	show(false)
 	return win, app
 }

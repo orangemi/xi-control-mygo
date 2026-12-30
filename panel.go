@@ -12,6 +12,8 @@ import (
 )
 
 type panel struct {
+	monitor                    *dashboard
+	panelVisible               func() bool
 	lightEpoch                 int
 	sampleCancel               context.CancelFunc
 	sampleFast, displayRequest bool
@@ -47,15 +49,19 @@ type panel struct {
 }
 
 func newPanel() *panel {
-	return &panel{page: ui.NewSignal("常规"), curveSource: ui.NewSignal(1), selected: ui.NewSignal(0),
+	a := &panel{page: ui.NewSignal("常规"), curveSource: ui.NewSignal(1), selected: ui.NewSignal(0),
 		cfg: ui.NewSignal(defaults()), busy: ui.NewSignal(false), watcher: ui.NewSignal("未连接"), live: defaults(),
 		source: ui.NewSignal(hw.Live), report: ui.NewSignal[*hw.Report](nil),
 		details: ui.NewSignal(false), light: ui.NewSignal(false), message: ui.NewSignal(""),
 	}
+	a.monitor = newDashboard(a)
+	return a
 }
 
 func (a *panel) stop() {
+	a.monitor.remember()
 	a.running = false
+	a.monitor.stop()
 	_ = a.leaveLive()
 	if a.cancel != nil {
 		a.cancel()
@@ -115,6 +121,7 @@ func (a *panel) read(s hw.Scenario, guard bool) {
 		}
 		a.restored = false
 		a.pending = false
+		a.monitor.remember()
 		a.stopWatch()
 		a.source.Set(s)
 		if s == hw.Live {
@@ -182,7 +189,7 @@ func (a *panel) read(s hw.Scenario, guard bool) {
 }
 
 func (a *panel) startWatch() {
-	if !a.writable() || a.watchCancel != nil || (a.cfg.Peek().MiDisabled && a.cfg.Peek().HideRate) {
+	if !a.writable() || a.watchCancel != nil {
 		return
 	}
 	r := a.report.Peek()
@@ -199,50 +206,35 @@ func (a *panel) startWatch() {
 			if ctx.Err() != nil {
 				return
 			}
-			if a.cfg.Peek().MiDisabled && event != "rate" {
+			if a.cfg.Peek().MiDisabled && (event == "up" || event == "down") {
 				a.watcher.Set("已关闭")
 				return
 			}
 			switch event {
+			case "settings":
+				a.trigger(settingsKey)
+			case "assistant":
+				a.trigger(assistantKey)
+			case "projection":
+				a.trigger(projectionKey)
 			case "rate":
 				if !a.cfg.Peek().HideRate {
 					a.dispatch("轮换")
 				}
 			case "ready":
-				a.watcher.Set("已连接")
+				if !a.cfg.Peek().MiDisabled {
+					a.watcher.Set("已连接")
+				}
 			case "offline":
-				a.watcher.Set("未连接，稍后重试")
+				if !a.cfg.Peek().MiDisabled {
+					a.watcher.Set("未连接，稍后重试")
+				}
 				a.gesture.reset()
-			default:
-				a.gesture.input(event == "down", a.cfg.Peek(), a.post, a.mi)
+			case "down", "up":
+				a.gesture.input(event == "down", a.cfg.Peek(), a.post, a.trigger)
 			}
 		})
 	})
-}
-
-func (a *panel) mi(action string) {
-	if action == "panel" {
-		if a.showPanel != nil {
-			a.showPanel()
-		}
-		return
-	}
-	r := a.report.Peek()
-	if r == nil {
-		return
-	}
-	if action == "charge" {
-		if r.Firmware.Limit == 100 {
-			a.dispatch("保护")
-		} else {
-			a.dispatch("充满")
-		}
-		return
-	}
-	modes := a.cfg.Peek().visible(r, supply(r))
-	if len(modes) > 0 {
-		a.dispatch(modes[(slices.Index(modes, r.Firmware.Mode)+1)%len(modes)])
-	}
 }
 
 func (a *panel) setConfig(c settings) {
@@ -255,6 +247,9 @@ func (a *panel) setConfig(c settings) {
 	a.light.Set(c.Theme == "浅色" || c.Theme == "跟随系统" && !a.systemDark)
 	if a.source.Peek() == hw.Live {
 		a.live = c
+	}
+	if a.running {
+		a.monitor.sync()
 	}
 }
 func (a *panel) configure(change func(*settings)) {
@@ -282,7 +277,7 @@ func (a *panel) configure(change func(*settings)) {
 		a.stopWatch()
 		a.startWatch()
 	}
-	if c.DoubleMS != before.DoubleMS || c.HoldMS != before.HoldMS {
+	if c.Bindings != before.Bindings || c.DoubleMS != before.DoubleMS || c.HoldMS != before.HoldMS {
 		a.gesture.reset()
 	}
 	a.changed()

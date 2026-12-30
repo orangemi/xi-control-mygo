@@ -27,3 +27,7 @@ func ReadLid(string) *int                                    { return nil }
 func PlayAlert(string) error                                 { return ErrAccess }
 
 func Samples(context.Context, bool, func(Sample)) {}
+
+func LiveMetrics(context.Context, int, func(Metrics)) error { return ErrAccess }
+
+func Shortcut(string) error { return ErrAccess }

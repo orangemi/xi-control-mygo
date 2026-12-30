@@ -77,6 +77,7 @@ func (a *panel) view() {
 				}
 				ui.Text(tag).Style(s.Padding(4, 8), s.FontSize(11), s.Radius(7), s.Background(p.card.Mix(tint, 0.16)))
 				ui.Spacer()
+				p.tool("监视器", "打开监视器", a.monitor.open)
 				p.tool("设置", "设置", func() {
 					if a.openSettings != nil {
 						a.openSettings()

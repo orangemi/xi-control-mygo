@@ -74,8 +74,8 @@ function SubscribeMock {}
 function UnsubscribeMock {}
 function RemoveMock {}
 function WaitMock {
- if ($script:index -eq 5) {exit 0}
- $code=@(0x25,0x10,0x26,0x13,0x1A)[$script:index++]
+ if ($script:index -eq 8) {exit 0}
+ $code=@(0x25,0x10,0x26,0x13,0x1A,0x1B,0x23,0x01)[$script:index++]
  return @{SourceEventArgs=@{NewEvent=@{EventDetail=@(0,$code)}}}
 }
 $index=0
@@ -88,7 +88,7 @@ $index=0
 		t.Fatal(err)
 	}
 	out, err := cmd.CombinedOutput()
-	if err != nil || strings.Join(strings.Fields(string(out)), ",") != "ready,down,up,rate,rate" {
+	if err != nil || strings.Join(strings.Fields(string(out)), ",") != "ready,down,up,rate,rate,settings,assistant,projection" {
 		t.Fatal(err, string(out))
 	}
 }

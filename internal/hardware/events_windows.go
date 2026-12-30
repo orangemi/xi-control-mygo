@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// An ephemeral, process-local WMI subscription. Read only the two Mi
+// An ephemeral, process-local WMI subscription. Read only recognized vendor
 // events, and stop watching when the user switches away from live mode.
 const miScript = `
 $owner = [Diagnostics.Process]::GetProcessById($ownerId)
@@ -23,6 +23,9 @@ try {
             $bytes = $evt.SourceEventArgs.NewEvent.EventDetail
             if ($bytes.Length -ge 2) {
                 if ($bytes[1] -in 0x13,0x1A) { [Console]::WriteLine('rate') }
+                if ($bytes[1] -eq 0x1B) { [Console]::WriteLine('settings') }
+                if ($bytes[1] -eq 0x23) { [Console]::WriteLine('assistant') }
+                if ($bytes[1] -eq 0x01) { [Console]::WriteLine('projection') }
                 if ($bytes[1] -eq 0x25) { [Console]::WriteLine('down') }
                 if ($bytes[1] -eq 0x26) { [Console]::WriteLine('up') }
             }
@@ -46,7 +49,7 @@ func watchOnce(ctx context.Context, emit func(string)) {
 	lines := bufio.NewScanner(out)
 	for lines.Scan() {
 		switch lines.Text() {
-		case "ready", "down", "up", "rate":
+		case "ready", "down", "up", "rate", "settings", "assistant", "projection":
 			emit(lines.Text())
 		}
 	}

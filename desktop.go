@@ -21,7 +21,7 @@ func item(label string, run func()) *mygo.MenuItem {
 	return &mygo.MenuItem{Label: label, Click: func(*mygo.MenuItem, *mygo.Window) { run() }}
 }
 func (a *panel) menu(show func(bool)) *mygo.Menu {
-	items := []*mygo.MenuItem{item("快速设置", func() { show(false) })}
+	items := []*mygo.MenuItem{item("快速设置", func() { show(false) }), item("监视器", a.monitor.open)}
 	if r := a.report.Peek(); r != nil {
 		cfg := a.cfg.Peek()
 		f := r.Firmware
@@ -211,8 +211,8 @@ func (a *panel) powerEvents() func() {
 	reset := func() { a.lightEpoch++; a.state.Light = lightState{} }
 	lockOff := mygo.Power.OnLockScreen(func() { a.locked = true; reset() })
 	unlockOff := mygo.Power.OnUnlockScreen(func() { a.locked = false; reset() })
-	suspendOff := mygo.Power.OnSuspend(func() { a.sleeping = true; a.stopSamples(); reset(); a.stopWatch() })
-	off := mygo.Power.OnResume(func() { a.sleeping = false; reset(); a.stopWatch(); refresh() })
+	suspendOff := mygo.Power.OnSuspend(func() { a.sleeping = true; a.monitor.stop(); a.stopSamples(); reset(); a.stopWatch() })
+	off := mygo.Power.OnResume(func() { a.sleeping = false; a.monitor.sync(); reset(); a.stopWatch(); refresh() })
 	last := mygo.Power.IsOnBattery()
 	ticker := time.NewTicker(2 * time.Second)
 	done := make(chan struct{})
