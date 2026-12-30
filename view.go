@@ -66,12 +66,31 @@ func (a *panel) view() {
 				}
 				ui.Text(heading).Style(s.FontSize(18), s.FontWeight(s.Bold))
 				tag, tint := "本机只读", blue
+				if a.writable() {
+					tag, tint = "本机控制", green
+				}
+				if a.busy.Get() {
+					tag = "核对中"
+				}
 				if source != hw.Live {
 					tag, tint = "模拟 · "+source.Label(), s.Hex("#ffad42")
 				}
 				ui.Text(tag).Style(s.Padding(4, 8), s.FontSize(11), s.Radius(7), s.Background(p.card.Mix(tint, 0.16)))
 				ui.Spacer()
-				p.tool("主题", "切换主题", func() { a.light.Set(!a.light.Peek()) })
+				p.tool("设置", "设置", func() {
+					if a.openSettings != nil {
+						a.openSettings()
+					}
+				})
+				p.tool("主题", "切换主题", func() {
+					a.configure(func(c *settings) {
+						if a.light.Peek() {
+							c.Theme = "深色"
+						} else {
+							c.Theme = "浅色"
+						}
+					})
+				})
 				p.tool("刷新", "重新检测", func() { a.scan(source) })
 				if detail {
 					if r != nil {
@@ -99,7 +118,8 @@ func (a *panel) view() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(11)).Children(func() {
 				if r != nil {
 					row().Children(func() {
-						ui.Text(func() string { return a.hint(r) }).Style(s.TextColor(p.dim), s.FontSize(12))
+						msg := a.hint(r)
+						ui.Text(msg).Tooltip(msg).Style(s.NoWrap(true), s.Shrink(1), s.TextColor(p.dim), s.FontSize(12))
 						ui.Spacer()
 						ui.Text(r.Time.Format("15:04:05")).Style(s.TextColor(p.dim), s.FontSize(12))
 					})
@@ -124,12 +144,8 @@ func (a *panel) view() {
 
 func (a *panel) controls(p palette, r *hw.Report) {
 	f := r.Firmware
-	modes := []string{"节能", "静音", "智能", "高性能", "全速"}
-	if f.Dialect == "Echo" {
-		modes = []string{"静音", "均衡"}
-	} else if f.Mode == "均衡" {
-		modes = []string{"节能", "静音", "均衡", "智能", "高性能", "全速"}
-	}
+	cfg := a.cfg.Get()
+	modes := cfg.visible(r, supply(r))
 	ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 		row().Children(func() {
 			for _, mode := range modes {
@@ -140,14 +156,18 @@ func (a *panel) controls(p palette, r *hw.Report) {
 					fg = p.text
 					alpha = 1
 				}
-				p.button(mode, func() { a.preview(mode) }).Style(s.Direction(s.Vertical), s.Height(99), s.Width(0), s.Grow(1), s.Gap(16), s.Background(bg), s.BorderColor(border)).Children(func() {
+				p.button(mode, func() { a.dispatch(mode) }).Style(s.Direction(s.Vertical), s.Height(99), s.Width(0), s.Grow(1), s.Gap(16), s.Background(bg), s.BorderColor(border)).Children(func() {
 					ui.Image(icons[mode]).Style(s.Width(35), s.Height(35), s.Opacity(alpha))
 					ui.Text(mode).Style(s.TextColor(fg), s.FontSize(14))
 				})
 			}
 		})
 		row().Children(func() {
-			ui.Text("电池充电").Style(s.TextColor(p.dim))
+			charge := "电池充电"
+			if f.LimitState == hw.OK && f.Limit != cfg.Threshold && f.Limit != 100 {
+				charge += " · 上限 " + f.LimitLabel()
+			}
+			ui.Text(charge).Style(s.TextColor(p.dim))
 			ui.Text(r.Battery()).Style(s.TextColor(p.dim), s.FontSize(12))
 			ui.Spacer()
 			ui.Text("性能模式 · " + f.ModeLabel()).Style(s.TextColor(p.dim))
@@ -155,12 +175,15 @@ func (a *panel) controls(p palette, r *hw.Report) {
 		row().Children(func() {
 			a.chargeControl(p, f)
 			for _, d := range []struct{ kind, name string }{{"touchscreen", "触摸屏"}, {"touchpad", "触控板"}} {
+				if !cfg.showDevice(r, d.kind) {
+					continue
+				}
 				status := r.DeviceStatus(d.kind)
 				bg := p.cell
 				if status == "已开启" {
 					bg = p.cell.Mix(blue, 0.16)
 				}
-				p.button(d.name, func() { a.preview(d.kind) }).Style(s.Grow(1), s.Width(0), s.Height(47), s.Background(bg), s.Gap(9)).Children(func() {
+				p.button(d.name, func() { a.dispatch(d.kind) }).Style(s.Grow(1), s.Width(0), s.Height(47), s.Background(bg), s.Gap(9)).Children(func() {
 					ui.Image(icons[d.kind]).Style(s.Width(28), s.Height(28))
 					ui.Column().Children(func() {
 						ui.Text(d.name)
@@ -179,10 +202,7 @@ func (a *panel) chargeControl(p palette, f hw.Firmware) {
 		})
 		return
 	}
-	limit := 80
-	if f.Limit > 0 && f.Limit < 100 {
-		limit = f.Limit
-	}
+	limit := a.cfg.Get().Threshold
 	for _, n := range []int{limit, 100} {
 		action := "保护"
 		if n == 100 {
@@ -193,7 +213,7 @@ func (a *panel) chargeControl(p palette, f hw.Firmware) {
 		if n == f.Limit {
 			bg, fg = green, s.Hex("#102b18")
 		}
-		p.button(action, func() { a.preview(action) }).Tooltip("充电上限 · "+f.LimitLabel()).Style(s.Width(98), s.Height(47), s.Radius(24), s.Background(bg)).Children(func() {
+		p.button(action, func() { a.dispatch(action) }).Tooltip("充电上限 · "+f.LimitLabel()).Style(s.Width(98), s.Height(47), s.Radius(24), s.Background(bg)).Children(func() {
 			ui.Text(text).Style(s.FontSize(18), s.FontWeight(s.Bold), s.TextColor(fg))
 		})
 	}

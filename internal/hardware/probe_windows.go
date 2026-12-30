@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"fmt"
 	"os/exec"
 	"path/filepath"
 	"syscall"
@@ -12,19 +13,16 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// Only these two fixed, embedded queries run. No user input, profiles,
-// temporary scripts or changes to the machine's execution policy.
-//
 //go:embed inventory.ps1
 var inventoryScript string
 
 //go:embed firmware.ps1
 var firmwareScript string
 
-func query(ctx context.Context, script string, dest any) State {
+func powershell(ctx context.Context, script string) (*exec.Cmd, error) {
 	sys, err := windows.GetSystemDirectory()
 	if err != nil {
-		return Failed
+		return nil, err
 	}
 	exe := filepath.Join(sys, "WindowsPowerShell", "v1.0", "powershell.exe")
 	// Explicit UTF-8 without BOM, including on localized Windows PowerShell 5.1.
@@ -36,6 +34,14 @@ $ProgressPreference='SilentlyContinue'
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	cmd.Dir = sys
 	cmd.WaitDelay = time.Second
+	return cmd, nil
+}
+
+func query(ctx context.Context, script string, dest any) State {
+	cmd, err := powershell(ctx, script)
+	if err != nil {
+		return Failed
+	}
 	out, err := cmd.Output()
 	if ctx.Err() != nil {
 		return Timeout
@@ -53,6 +59,13 @@ func systemProbe() Reader {
 			if state := query(ctx, inventoryScript, &inv); state != OK {
 				return Inventory{HID: state, Issues: []string{"设备检测" + state.String()}}
 			}
+			inv.HID = OK
+			var err error
+			inv.Devices, err = collections(nil)
+			if err != nil {
+				inv.HID = Failed
+				inv.Issues = append(inv.Issues, err.Error())
+			}
 			return inv
 		},
 		Firmware: func(ctx context.Context) Firmware {
@@ -63,4 +76,21 @@ func systemProbe() Reader {
 			return decode(raw)
 		},
 	}
+}
+
+func Elevated() bool { return windows.GetCurrentProcessToken().IsElevated() }
+
+func (System) Firmware(ctx context.Context, before Firmware, mode string, limit int) (Firmware, error) {
+	if !Elevated() {
+		return before, ErrAccess
+	}
+	vars, err := parameters(before, mode, limit)
+	if err != nil {
+		return before, err
+	}
+	var raw reply
+	if s := query(ctx, vars+firmwareScript, &raw); s != OK {
+		return unavailable(s), fmt.Errorf("写入结果未知 · %s", s)
+	}
+	return verify(before, raw, mode, limit)
 }

@@ -4,7 +4,7 @@
 
 A Windows tray app for Xiaomi and Redmi laptops. Check the current performance mode, battery charge limit, and touch device status in one panel, or try the controls with simulated hardware.
 
-**v0.0.1 · M0 · Windows x64** — The app reads your hardware without changing it. Only the simulator lets you switch modes, change the charge limit, or toggle a touch device. The current interface is in Simplified Chinese.
+**v0.1.0 · M1 preview · Windows x64** — Run normally for read-only access, or run as administrator to control supported hardware. The UI is in Simplified Chinese. Real hardware writes and reboot recovery still need on-device validation.
 
 <p align="center">
   <a href="docs/panel.png"><img src="docs/panel.png" width="588" alt="Classic simulator on Windows showing Auto mode, an 80% charge limit, and both touch devices enabled"></a>
@@ -43,13 +43,26 @@ On Linux outside WSL, run just the build command and copy `build/xi-control-mygo
 
 Use **Tab** to enter the controls, the **arrow keys** to move, and **Enter** or **Space** to select. **Esc** returns from the report or hides the panel.
 
+## Daily controls
+
+Quit the existing tray instance before switching privileges. Right-click the EXE and choose **Run as administrator**, select **本机** and check for **本机控制**. The sliders icon opens a separate [Settings window](docs/settings.png). Right-click the tray icon for direct actions. The panel hides on blur, and the settings window has its own taskbar button.
+
+| Control | Behavior |
+| --- | --- |
+| Performance | Choose among six modes, subject to firmware support. Configure the visible modes separately for battery and AC. Keep at least two. A mode rejected on both supplies stays hidden until the BIOS changes. |
+| Charging | Choose a preset from 40% to 80% in 10% steps, then select it or 100% in the panel. The 80% default is only a preset. After a confirmed selection, the app checks it at startup, on resume and when AC changes. Changing an active protection preset applies it immediately. |
+| Touch devices | Switch the touchscreen and touchpad independently. Keep a mouse or keyboard available. A temporary disable normally ends on reboot. A persistent fallback needs another elevated launch to restore. **重启后保持关闭** asks the app to keep a device it disabled off after reboot. |
+| Mi key | Tap to cycle visible modes, double-tap within 300 ms to switch charging, or hold for 400 ms to show the panel. Change or disable the timers in Settings. Requires the vendor’s `HID_EVENT20` events. |
+
+Live preferences and recovery records are stored in `%APPDATA%\XiControlMyGo\settings.json`. This file can contain device instance IDs. Re-enable devices before removing it. If needed, use Windows Device Manager to re-enable the specific HID device. Simulators keep changes in memory. The `--report` command always runs read-only and skips restoration.
+
 ### Data sources
 
 The bottom row and the `--source` flag select the same six sources. Only `live` queries Windows.
 
 | Panel | `--source` | What to expect |
 | --- | --- | --- |
-| 本机 | `live` (default) | A read-only snapshot of your laptop |
+| 本机 | `live` (default) | Read-only unless elevated. Writes require a supported device |
 | Classic | `classic` | Five performance modes, 80% and 100% charge limits, and two touch controls. The simulated virtual HID is ignored |
 | Echo | `echo` | Quiet and Balanced modes. The firmware echoes the charge request, so the limit is marked unsupported |
 | 缺失 | `missing` | No Xiaomi firmware interface or touch devices. Other readings remain available |
@@ -73,7 +86,7 @@ Check `ModeState` and `LimitState` separately. A successful mode query can coexi
 
 ## Development and verification
 
-Two embedded Windows PowerShell 5.1 scripts query CIM/WMI in parallel with a shared 12-second timeout. Go decodes the Classic and Echo firmware replies. The [firmware probe](internal/hardware/firmware.ps1) sends only `0xFA` read requests.
+Two embedded Windows PowerShell 5.1 scripts query CIM/WMI in parallel with a shared 12-second timeout. Go decodes the Classic and Echo firmware replies. The [firmware adapter](internal/hardware/firmware.ps1) reads with `0xFA`, checks the current state before a `0xFB` write and verifies the result. Windows tests substitute a fake CIM provider for device writes.
 
 ```sh
 go test -tags=mygo_nowebview ./...
@@ -83,7 +96,7 @@ go vet -tags=mygo_nowebview ./...
 <details>
 <summary>Run the Windows desktop smoke test</summary>
 
-On an interactive Windows desktop, this test opens the Classic simulator, captures the panel to `build/panel-windows.png`, checks that closing it hides the window, and exits.
+On an interactive Windows desktop, this test opens the Classic simulator, captures the panel to `build/panel-windows.png`, checks that closing it hides the window, captures Settings and the non-activating overlay, and exits.
 
 ```powershell
 go test -c -tags=mygo_nowebview -o build/ui-smoke.exe .
@@ -95,4 +108,4 @@ try { .\build\ui-smoke.exe } finally { Remove-Item Env:XI_SMOKE_CAPTURE }
 
 **Tested on Xiaomi Book Pro 14 (TM2424)** with and without administrator privileges. Classic firmware reads and the Windows panel were verified on this machine. Echo support has been tested with simulated replies. Windows 10, other BIOS versions, and multi-monitor setups still need hardware testing.
 
-The interface and feature roadmap follow [XiControl v0.21.0](https://github.com/Oksion/XiControl/tree/v0.21.0). Hardware changes and restoring device state after a reboot are planned for M1.
+The interface and feature roadmap follow [XiControl v0.21.0](https://github.com/Oksion/XiControl/tree/v0.21.0). See the [M1 verification checklist](docs/GOALS.md#m1) for outstanding hardware checks.

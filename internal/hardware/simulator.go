@@ -35,7 +35,7 @@ func (s simulator) Read(ctx context.Context) Report {
 	percent, online, charging := 72, true, true
 	inv := Inventory{Model: "Xiaomi Book Pro 14", Board: "TM2424", BIOS: "DEMO",
 		Percent: &percent, Online: &online, Charging: &charging,
-		HID: OK, Devices: []Device{{"touchscreen", true, 0}, {"touchscreen", false, 0}, {"touchpad", false, 0}},
+		HID: OK, Devices: []Device{{"", "touchscreen", true, 0}, {"", "touchscreen", false, 0}, {"", "touchpad", false, 0}},
 		Panel: OK, Brightness: OK, Light: OK, Temperature: OK}
 	raw := reply{Status: OK, Mode: []byte{0, 0x80, 0, 0, 9}, Limit: []byte{0, 0x80, 0, 0, 0, 0, 1}}
 	switch Scenario(s) {

@@ -25,20 +25,7 @@ Check 'BatteryStatus' {
         $inv.Charging = $b.Charging
     }
 }
-Check 'HID' {
-    $devices = Get-CimInstance Win32_PnPEntity -Filter "PNPClass='HIDClass'"
-    foreach ($d in $devices) {
-        if ($d.Present -eq $false) { continue }
-        $ids = @($d.HardwareID) + @($d.CompatibleID)
-        foreach ($usage in @('0004','0005')) {
-            if (!($ids -match "UP:000D_U:$usage$")) { continue }
-            $kind = if ($usage -eq '0004') { 'touchscreen' } else { 'touchpad' }
-            $virtual = $d.DeviceID -match '^(VHF|ROOT|SWD)\\|HID_DEVICE_SYSTEM_VHF'
-            $inv.Devices += @{Kind=$kind; Virtual=$virtual; Problem=[int]$d.ConfigManagerErrorCode}
-        }
-    }
-    $inv.HID = 'ok'
-}
+Check 'Boot' { $inv.Boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().Ticks.ToString() }
 Check 'Panel' {
     $connections = Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorConnectionParams
     # LVDS, embedded DisplayPort / UDI, INTERNAL (unsigned or signed).

@@ -25,6 +25,7 @@ func (f Firmware) LimitLabel() string {
 }
 
 type reply struct {
+	Outcome     string
 	Status      State
 	Mode, Limit []byte
 	LimitError  State

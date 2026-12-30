@@ -67,10 +67,10 @@ func TestReadOnlyAndRejected(t *testing.T) {
 			r.Firmware = hw.Firmware{ModeState: hw.OK, Mode: "静音", LimitState: hw.OK, Limit: 80}
 		}
 		for _, action := range []string{"节能", "充满"} {
-			p.preview(action)
+			p.dispatch(action)
 		}
 		if sc == hw.Live {
-			p.preview("touchpad")
+			p.dispatch("touchpad")
 		}
 		if p.report.Peek() != r {
 			t.Fatal("changed", sc)

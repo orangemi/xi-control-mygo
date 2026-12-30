@@ -18,9 +18,10 @@ import (
 
 const (
 	title    = "Xi Control MyGo"
-	version  = "0.0.1"
 	deadline = 12 * time.Second
 )
+
+var version = "0.1.0" // Set at build time with -X main.version.
 
 func main() {
 	source := flag.String("source", "live", "live, classic, echo, missing, rejected, timeout")
@@ -37,6 +38,9 @@ func main() {
 		return
 	}
 	mygo.App.SetName(title)
+	if !mygo.App.RequestSingleInstanceLock() {
+		return
+	}
 	mygo.App.WhenReady(func() { start(scenario) })
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
@@ -63,9 +67,21 @@ func export(path string, source hw.Scenario) error {
 }
 
 func trayIcon() []byte {
+	return modeIcon("智能", true)
+}
+func modeIcon(mode string, darkTaskbar bool) []byte {
+	if icons[mode] == nil {
+		mode = "智能"
+	}
+	bg := s.Hex("#263038")
+	if darkTaskbar {
+		bg = s.Hex("#40454c")
+	}
 	img := ui.Render(func() {
 		ui.Current().Root().Style(s.Background(s.Transparent))
-		ui.Image(icons["智能"]).Style(s.Width(32), s.Height(32))
+		ui.Box().Style(s.Background(bg), s.Width(32), s.Height(32), s.Radius(9), s.Padding(2)).Children(func() {
+			ui.Image(icons[mode]).Style(s.Width(28), s.Height(28))
+		})
 	}, 32, 32, 1)
 	var data bytes.Buffer
 	if err := png.Encode(&data, img); err != nil {
@@ -74,8 +90,13 @@ func trayIcon() []byte {
 	return data.Bytes()
 }
 
-func start(initial hw.Scenario) *mygo.Window {
+func start(initial hw.Scenario) (*mygo.Window, *panel) {
 	app := newPanel()
+	app.running = true
+	app.admin = hw.Elevated()
+	app.systemDark = mygo.Theme.IsDark()
+	app.live, app.configErr = loadSettings()
+	app.setConfig(app.live)
 	tray, err := mygo.NewTray(mygo.TrayOptions{Icon: trayIcon(), ToolTip: title + " · " + version})
 	if err != nil {
 		log.Fatal(err)
@@ -93,6 +114,9 @@ func start(initial hw.Scenario) *mygo.Window {
 	show := func(details bool) {
 		app.message.Set("")
 		app.details.Set(details)
+		if app.source.Peek() == hw.Live && app.report.Peek() != nil {
+			app.scan(hw.Live)
+		}
 		wa := mygo.Screen.PrimaryDisplay().WorkArea
 		x := wa.X + max(0, (wa.Width-width)/2)
 		y := wa.Y + max(0, min(wa.Height*58/100, wa.Height-height-8))
@@ -119,20 +143,9 @@ func start(initial hw.Scenario) *mygo.Window {
 			show(false)
 		}
 	})
-	menu := mygo.NewMenu([]*mygo.MenuItem{
-		{Label: "快速设置", Click: func(*mygo.MenuItem, *mygo.Window) { show(false) }},
-		{Label: "硬件报告", Click: func(*mygo.MenuItem, *mygo.Window) { show(true) }},
-		{Label: "刷新检测", Click: func(*mygo.MenuItem, *mygo.Window) { show(true); app.scan(app.source.Peek()) }},
-		mygo.Separator(),
-		{Label: "退出", Role: mygo.RoleQuit},
-	})
-	tray.OnRightClick(func() {
-		tray.SetMenu(menu)
-		defer tray.SetMenu(nil)
-		tray.PopUpMenu()
-	})
-	mygo.App.OnWillQuit(func(*mygo.QuitEvent) { app.stop(); tray.Destroy() })
+	app.showPanel = func() { show(false) }
+	app.desktop(tray, show)
 	app.scan(initial)
 	show(false)
-	return win
+	return win, app
 }

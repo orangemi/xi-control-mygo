@@ -1,5 +1,4 @@
-// Package hardware exposes a read-only snapshot. Even the simulator has no
-// reference to a Windows write API.
+// Package hardware handles read-only snapshots and verified Windows controls.
 package hardware
 
 import (
@@ -47,9 +46,10 @@ func (s State) String() string {
 }
 
 type Device struct {
-	Kind    string
-	Virtual bool
-	Problem int // Windows ConfigManagerErrorCode. 22 means disabled.
+	Instance string `json:"-"`
+	Kind     string
+	Virtual  bool
+	Problem  int // Windows ConfigManagerErrorCode. 22 means disabled.
 }
 
 func (d Device) Status() string {
@@ -64,6 +64,7 @@ func (d Device) Status() string {
 }
 
 type Inventory struct {
+	Boot                                  string `json:"-"`
 	Model, Board, BIOS                    string
 	Percent                               *int
 	Online, Charging                      *bool

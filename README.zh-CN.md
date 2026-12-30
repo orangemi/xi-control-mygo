@@ -4,7 +4,7 @@
 
 面向小米和 Redmi 笔记本的 Windows 托盘工具。打开快捷面板，就能查看当前性能模式、充电上限、触摸屏和触控板状态。没有对应机型，也可以用模拟设备体验操作。
 
-**v0.0.1 · M0 · Windows x64**　当前版本对本机硬件只读。切换性能模式、调整充电上限和开关触摸设备仅在模拟场景中生效。界面语言为简体中文。
+**v0.1.0 · M1 试用版 · Windows x64**　普通权限下只读，以管理员身份运行可控制支持的硬件。界面语言为简体中文。真实硬件写入和重启恢复仍待真机验收。
 
 <p align="center">
   <a href="docs/panel.png"><img src="docs/panel.png" width="588" alt="Windows 上的 Classic 模拟面板，当前为智能模式，充电上限为 80%，触摸屏和触控板均已开启"></a>
@@ -43,13 +43,26 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -tags=mygo_nowebview 
 
 使用 **Tab** 进入控件区，**方向键** 移动焦点，**回车** 或 **空格** 确认。按 **Esc** 从报告返回，或收起快捷面板。
 
+## 日常控制
+
+切换权限前，先从托盘退出已有实例。右键单击 EXE，选择 **以管理员身份运行**，在 **本机** 下确认出现 **本机控制**。点击面板顶部的滑杆图标打开[独立设置窗口](docs/settings.png)，也可以通过托盘右键菜单直接操作。快捷面板失焦收起，设置窗口有独立的任务栏按钮。
+
+| 项目 | 使用方式 |
+| --- | --- |
+| 性能 | 六档模式以固件支持为准。电池和接电分别选择可见项，每组至少保留两档。两种供电下均被拒绝的档位自动隐藏，BIOS 更新后重新判断。 |
+| 限充 | 在设置中选择 40% 至 80% 的保护阈值，每档相差 10%。在面板选择该阈值或 100%。默认的 80% 仅为预设。用户首次切换并回读成功后，程序会在启动、唤醒和插拔电源时核对并按需恢复。保护生效期间修改预设会立即尝试写入。 |
+| 触摸设备 | 触摸屏与触控板分别开关。操作前请保留可用的鼠标或键盘。临时禁用通常会在系统重启后解除。若回退到持久禁用，系统重启后需再次以管理员身份启动应用才能恢复。可分别勾选 **重启后保持关闭**，仅针对本应用关闭的设备。 |
+| Mi 键 | 单击循环可见模式，300 毫秒内双击切换限充，长按 400 毫秒打开面板。双击和长按可独立调整或关闭，依赖厂商提供的 `HID_EVENT20` 事件。 |
+
+本机偏好和恢复记录保存在 `%APPDATA%\XiControlMyGo\settings.json`，其中可能包含设备实例 ID。清理配置前请先重新启用设备。必要时可在 Windows 设备管理器中启用对应的 HID 设备。模拟操作只保留在内存中。`--report` 始终只读，跳过自动恢复。
+
 ### 数据源
 
 面板底部和命令行参数 `--source` 提供相同的六种选择。只有 `live` 会查询 Windows 设备。
 
 | 面板选项 | `--source` | 可以看到什么 |
 | --- | --- | --- |
-| 本机 | `live`（默认） | 当前笔记本的只读硬件快照 |
+| 本机 | `live`（默认） | 普通权限只读，管理员权限可控制支持的硬件 |
 | Classic | `classic` | 五种性能模式、80% 和 100% 两档充电上限，以及触摸屏和触控板开关。模拟的虚拟 HID 设备会被排除 |
 | Echo | `echo` | 静音和均衡两种模式。固件仅回显充电查询参数，因此上限显示为不支持 |
 | 缺失 | `missing` | 缺少小米固件接口和触摸设备，仍可查看其他信息 |
@@ -73,7 +86,7 @@ Get-Content .\machine.json -Raw -Encoding UTF8 | ConvertFrom-Json | Select-Objec
 
 ## 开发与验证
 
-程序通过 Windows PowerShell 5.1 并行执行两个内嵌的 CIM/WMI 查询脚本，共用 12 秒超时。Go 负责解析 Classic 和 Echo 两种固件响应。[固件探测脚本](internal/hardware/firmware.ps1) 只发送 `0xFA` 读取请求。
+程序通过 Windows PowerShell 5.1 并行执行两个内嵌的 CIM/WMI 查询脚本，共用 12 秒超时。Go 负责解析 Classic 和 Echo 两种固件响应。[固件适配脚本](internal/hardware/firmware.ps1) 用 `0xFA` 读取数据，在 `0xFB` 写入前核对当前状态，写入后回读。Windows 自动化测试使用模拟 CIM 接口验证写入。
 
 ```sh
 go test -tags=mygo_nowebview ./...
@@ -83,7 +96,7 @@ go vet -tags=mygo_nowebview ./...
 <details>
 <summary>运行 Windows 桌面窗口测试</summary>
 
-在有图形界面的 Windows 会话中运行。测试会打开 Classic 模拟面板，将面板截图保存至 `build/panel-windows.png`，确认关闭后窗口已收起，再自动退出。
+在有图形界面的 Windows 会话中运行。测试会打开 Classic 模拟面板，将面板截图保存至 `build/panel-windows.png`，确认关闭后窗口已收起，再记录设置窗口和无焦点提示浮层的截图并自动退出。
 
 ```powershell
 go test -c -tags=mygo_nowebview -o build/ui-smoke.exe .
@@ -95,4 +108,4 @@ try { .\build\ui-smoke.exe } finally { Remove-Item Env:XI_SMOKE_CAPTURE }
 
 **已在 Xiaomi Book Pro 14（TM2424）上实测**普通权限和管理员权限下的读取行为，并验证了 Classic 固件读取和 Windows 快捷面板。Echo 已通过模拟数据验证。Windows 10、其他 BIOS 版本和多显示器环境仍待真机测试。
 
-界面与功能规划参考 [XiControl v0.21.0](https://github.com/Oksion/XiControl/tree/v0.21.0)。实际修改硬件设置和重启后恢复设备状态计划在 M1 实现。
+界面与功能规划参考 [XiControl v0.21.0](https://github.com/Oksion/XiControl/tree/v0.21.0)。真机写入验收范围见 [M1 检查清单](docs/GOALS.md#m1)。

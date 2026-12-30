@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -19,7 +20,7 @@ func TestMain(m *testing.M) {
 	}
 	var failure error
 	mygo.App.WhenReady(func() {
-		w := start(hw.Classic)
+		w, app := start(hw.Classic)
 		time.AfterFunc(time.Second, func() {
 			mygo.RunOnMain(func() {
 				defer mygo.App.Quit()
@@ -36,6 +37,36 @@ func TestMain(m *testing.M) {
 				w.Close()
 				if w.IsVisible() || w.IsDestroyed() {
 					failure = fmt.Errorf("closing panel did not minimize to tray")
+					return
+				}
+				app.openSettings()
+				app.dispatch("高性能")
+				var seen int
+				for _, window := range mygo.Windows() {
+					if window == w || !window.IsVisible() {
+						continue
+					}
+					name := "settings-windows.png"
+					if window.Title() == title+" · 提示" {
+						name = "osd-windows.png"
+						if window.IsFocused() {
+							failure = fmt.Errorf("overlay took focus")
+							return
+						}
+					}
+					data, err := window.CapturePage()
+					if err != nil {
+						failure = err
+						return
+					}
+					if err := os.WriteFile(filepath.Join(filepath.Dir(path), name), data, 0600); err != nil {
+						failure = err
+						return
+					}
+					seen++
+				}
+				if seen != 2 {
+					failure = fmt.Errorf("missing settings or overlay")
 				}
 			})
 		})
