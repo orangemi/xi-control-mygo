@@ -12,7 +12,9 @@ type CurtainValue struct {
 	Value  uint32 // HIMETRIC, 100 units/mm
 }
 type PadInfo struct {
-	State              State
-	Bottom             CurtainValue
-	HighestSensitivity bool
+	Raw, Pressure, Haptic bool
+	WidthMM               int
+	State                 State
+	Bottom                CurtainValue
+	HighestSensitivity    bool
 }

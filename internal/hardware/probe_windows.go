@@ -68,8 +68,11 @@ func systemProbe() Reader {
 				inv.HID = Failed
 				inv.Issues = append(inv.Issues, err.Error())
 			}
-			if _, st := inv.PhysicalIndex("touchpad"); st == OK {
+			if i, st := inv.PhysicalIndex("touchpad"); st == OK {
 				inv.Touchpad = padInfo()
+				if d := inv.Devices[i]; d.Problem == 0 {
+					detectPad(d, &inv.Touchpad)
+				}
 			} else {
 				inv.Touchpad.State = st
 			}

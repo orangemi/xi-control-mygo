@@ -143,10 +143,11 @@ func (a *panel) powerEvents() func() {
 		})
 	}
 	reset := func() { a.lightEpoch++; a.state.Light = lightState{} }
-	lockOff := mygo.Power.OnLockScreen(func() { a.locked = true; a.gesture.reset(); reset() })
-	unlockOff := mygo.Power.OnUnlockScreen(func() { a.locked = false; reset() })
+	lockOff := mygo.Power.OnLockScreen(func() { a.locked = true; a.pad.stop(); a.gesture.reset(); reset() })
+	unlockOff := mygo.Power.OnUnlockScreen(func() { a.locked = false; a.syncPad(); reset() })
 	suspendOff := mygo.Power.OnSuspend(func() {
 		a.sleeping = true
+		a.pad.stop()
 		a.syncCopilot()
 		a.monitor.stop()
 		a.stopSamples()

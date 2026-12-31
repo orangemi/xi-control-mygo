@@ -70,6 +70,12 @@ func (s simulator) Read(ctx context.Context) Report {
 		Display: Display{Name: "internal", Width: 2880, Height: 1800, Depth: 32, Hz: 120, Rates: []int{60, 90, 120}},
 		Policy:  Policy{Scheme: BalancedPlan, Overlay: "平衡", Service: "stopped", Adaptive: &adaptive, LidAC: &lid}}
 	_, inv.Touchpad.State = inv.PhysicalIndex("touchpad")
+	if inv.Touchpad.State == OK {
+		inv.Touchpad.Raw = true
+		inv.Touchpad.WidthMM = 139
+		inv.Touchpad.Haptic = Scenario(s) == Classic
+		inv.Touchpad.Pressure = inv.Touchpad.Haptic
+	}
 	if Scenario(s) == Echo {
 		inv.Touchpad.HighestSensitivity = true
 	}

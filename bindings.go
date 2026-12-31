@@ -38,9 +38,9 @@ func validBindings(bindings [keyCount]string) bool {
 	return true
 }
 
-func choose(label, current string, options []string, change func(string)) {
+func choose(p palette, label, current string, options []string, change func(string)) {
 	sel := ui.NewSignal(current)
-	ui.Select(sel, options).Label("选择"+label).Style(s.Width(206), s.Height(32))
+	ui.Select(sel, options).Label("选择"+label).Style(s.Width(206), s.Height(32), s.Background(p.cell), s.TextColor(p.text), s.BorderColor(p.border))
 	ui.Watch(sel.Get, func(v, prev string) {
 		if prev != "" && v != prev {
 			change(v)
@@ -131,7 +131,7 @@ func (a *panel) runAction(action string, launch hw.LaunchTarget) {
 		switch action {
 		case "自定义启动":
 			if launch.Path == "" {
-				a.feedback("请先在按键页编辑启动目标")
+				a.feedback("请先编辑自定义启动目标")
 				return
 			}
 			go func() {
@@ -165,7 +165,11 @@ func (a *panel) runAction(action string, launch hw.LaunchTarget) {
 func (a *panel) launchEditor(i int, initial hw.LaunchTarget, note func(string), line func(string, func()), option func(string, string, bool, func())) {
 	path, args := ui.NewSignal(initial.Path), ui.NewSignal(initial.Arguments)
 	errorText := ui.NewSignal("")
-	note(keyNames[i] + " · 自定义启动")
+	name := "触控板重按"
+	if i < keyCount {
+		name = keyNames[i]
+	}
+	note(name + " · 自定义启动")
 	line("程序或文档", func() {
 		ui.TextInput(path).Placeholder("文件完整路径或 https:// 地址").Label("启动目标").Style(s.Width(452), s.Height(36))
 	})
@@ -182,8 +186,14 @@ func (a *panel) launchEditor(i int, initial hw.LaunchTarget, note func(string), 
 				errorText.Set("请填写有效的启动目标")
 				return
 			}
-			a.configure(func(c *settings) { c.Launch[i] = t })
-			if a.cfg.Peek().Launch[i] == t {
+			a.configure(func(c *settings) {
+				if i == keyCount {
+					c.Gestures.Launch = t
+				} else {
+					c.Launch[i] = t
+				}
+			})
+			if i == keyCount && a.cfg.Peek().Gestures.Launch == t || i < keyCount && a.cfg.Peek().Launch[i] == t {
 				a.editingKey.Set(-1)
 			}
 		})

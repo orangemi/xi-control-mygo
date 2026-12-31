@@ -12,6 +12,7 @@ import (
 )
 
 type panel struct {
+	pad                            padRuntime
 	monitor                        *dashboard
 	copilotRegistered, modePending bool
 	editingKey                     *ui.Signal[int]
@@ -59,12 +60,14 @@ func newPanel() *panel {
 		details: ui.NewSignal(false), light: ui.NewSignal(false), message: ui.NewSignal(""),
 	}
 	a.monitor = newDashboard(a)
+	a.pad = newPadRuntime()
 	return a
 }
 
 func (a *panel) stop() {
 	a.monitor.remember()
 	a.running = false
+	a.pad.stop()
 	a.syncCopilot()
 	a.monitor.stop()
 	_ = a.leaveLive()
@@ -94,6 +97,7 @@ func (a *panel) feedback(msg string) {
 }
 
 func (a *panel) changed() {
+	a.syncPad()
 	if a.updateIcon != nil {
 		a.updateIcon()
 	}
@@ -129,6 +133,9 @@ func (a *panel) read(s hw.Scenario, guard bool) {
 		a.monitor.remember()
 		a.stopWatch()
 		a.modePending = false
+		a.pad.stop()
+		a.pad.tab.Set("防误触")
+		a.pad.levels.Set([2]int{65, 40})
 		a.editingKey.Set(-1)
 		a.lastKey.Set("")
 		a.keyLog = nil
@@ -345,6 +352,9 @@ func (a *panel) dispatch(action string) {
 			}
 			a.feedback("以管理员身份运行后可控制硬件")
 			return
+		}
+		if action == "touchpad" {
+			a.pad.stop()
 		}
 		a.worker(func(ctx context.Context, c *control) (string, error) { return c.perform(ctx, action) })
 		return

@@ -64,9 +64,28 @@ func TestMain(m *testing.M) {
 						failure = err
 						return
 					}
+					if name == "osd-windows.png" {
+						app.showPadLevel("亮度", 65)
+						data, err := window.CapturePage()
+						if err != nil {
+							failure = err
+							return
+						}
+						if err = os.WriteFile(filepath.Join(filepath.Dir(path), "level-windows.png"), data, 0600); err != nil {
+							failure = err
+							return
+						}
+					}
 					if name == "settings-windows.png" {
-						for page, file := range map[string]string{"电源": "power", "电池": "battery", "屏幕": "screen", "曲线": "curve", "监控": "meters", "按键": "keys", "提示": "osd-settings", "触控板": "touchpad"} {
-							app.page.Set(page)
+						for page, file := range map[string]string{"电源": "power", "电池": "battery", "屏幕": "screen", "曲线": "curve", "监控": "meters", "按键": "keys", "提示": "osd-settings", "触控板": "touchpad", "滑动": "edges", "按压": "pressure"} {
+							if page == "滑动" || page == "按压" {
+								app.page.Set("触控板")
+								app.configure(func(c *settings) { c.Gestures.Edges = true })
+								app.pad.tab.Set(page)
+							} else {
+								app.pad.tab.Set("防误触")
+								app.page.Set(page)
+							}
 
 							data, err := window.CapturePage()
 							if err != nil {

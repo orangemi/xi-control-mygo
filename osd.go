@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"strings"
 	"time"
 
@@ -28,7 +29,7 @@ func osdAxis(origin, size, extent, align, margin int) int {
 func osdIcon(msg string) string {
 	for _, item := range [][2]string{
 		{"失败", "错误"}, {"不足", "错误"}, {"触摸屏", "touchscreen"}, {"触控板", "touchpad"},
-		{"电源", "电池"}, {"电池", "电池"}, {"充电", "电池"}, {"麦克风", "麦克风"}, {"键盘背光", "键盘"}, {"Lock", "键盘"}, {"锁", "键盘"}, {"亮度", "主题"}, {"音量", "音量"}, {"Hz", "刷新"},
+		{"电源", "电池"}, {"电池", "电池"}, {"充电", "电池"}, {"麦克风", "麦克风"}, {"键盘背光", "键盘"}, {"Lock", "键盘"}, {"锁", "键盘"}, {"亮度", "亮度"}, {"音量", "音量"}, {"Hz", "刷新"},
 	} {
 		if strings.Contains(msg, item[0]) {
 			return item[1]
@@ -66,8 +67,22 @@ func (a *panel) overlay() func() {
 						}
 						row().Style(s.Background(p.card), s.Radius(16), s.PaddingX(18), s.Height(h), s.BorderWidth(1), s.BorderColor(p.border)).Children(func() {
 							msg := text.Get()
-							ui.Image(icons[osdIcon(msg)]).Style(s.Width(30), s.Height(30))
+							icon := osdIcon(msg)
+							switch icon {
+							case "亮度", "音量", "麦克风", "键盘", "刷新", "设置":
+								ui.Icon(icons[icon]).Style(s.Width(30), s.Height(30), s.TextColor(p.text))
+							default:
+								ui.Image(icons[icon]).Style(s.Width(30), s.Height(30))
+							}
 							ui.Text(msg).Style(s.TextColor(p.text), s.FontSize(14), s.Shrink(1))
+							if (icon == "亮度" || icon == "音量") && strings.HasSuffix(msg, "%") {
+								if percent, err := strconv.Atoi(msg[strings.LastIndex(msg, " ")+1 : len(msg)-1]); err == nil {
+									ui.Spacer()
+									ui.Box().Style(s.Width(140), s.Height(7), s.Radius(4), s.Background(p.border)).Children(func() {
+										ui.Box().Style(s.Width(float32(bound(percent, 0, 100))*1.4), s.Height(7), s.Radius(4), s.Background(blue))
+									})
+								}
+							}
 						})
 					})
 				}),

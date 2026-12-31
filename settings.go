@@ -111,10 +111,14 @@ func (a *panel) settingsPage(p palette, page string) {
 	rule := func() { ui.Box().Style(s.Height(1), s.Width(s.Fill), s.Background(p.border)) }
 
 	ui.Dynamic(func() {
-		if page == "按键" {
+		if page == "按键" || page == "触控板" {
 			if i := a.editingKey.Get(); i >= 0 {
 				note := func(msg string) { ui.Text(msg).Style(s.TextColor(p.dim), s.FontSize(12)) }
-				a.launchEditor(i, a.cfg.Peek().Launch[i], note, line, option)
+				target := a.cfg.Peek().Gestures.Launch
+				if i < keyCount {
+					target = a.cfg.Peek().Launch[i]
+				}
+				a.launchEditor(i, target, note, line, option)
 				return
 			}
 		}
