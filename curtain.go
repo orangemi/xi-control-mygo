@@ -26,6 +26,9 @@ func (a *panel) curtain(on bool, mm int) {
 		a.feedback("请以管理员身份调整触控板")
 		return
 	}
+	if !a.busy.Peek() {
+		a.pad.stop()
+	}
 	a.worker(func(ctx context.Context, c *control) (string, error) { return c.setCurtain(ctx, on, mm) })
 }
 

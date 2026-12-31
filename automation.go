@@ -56,11 +56,13 @@ func (c automation) valid() bool {
 }
 
 type session struct {
-	Awake     bool
-	Light     lightState
-	Reminders int
-	Next      time.Time
-	Alert     string
+	Force       hw.Force
+	ForceDevice string
+	Awake       bool
+	Light       lightState
+	Reminders   int
+	Next        time.Time
+	Alert       string
 }
 
 func (c *control) performance(ctx context.Context) error {

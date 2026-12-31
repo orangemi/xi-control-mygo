@@ -14,7 +14,7 @@ A Windows tray app for Xiaomi and Redmi laptops. Check the current performance m
 
 ## Quick start
 
-For the new monitor and key bindings, build this branch from source. For a published version, download the Windows x64 EXE from [GitHub Releases](https://github.com/orangemi/xi-control-mygo/releases) and double-click it to read your laptop's current state. To explore the panel without querying your hardware, launch it with `--source classic`.
+For the new monitor, key bindings and touchpad gestures, build this branch from source. For a published version, download the Windows x64 EXE from [GitHub Releases](https://github.com/orangemi/xi-control-mygo/releases) and double-click it to read your laptop's current state. To explore the panel without querying your hardware, launch it with `--source classic`.
 
 To build from source, install [Go](https://go.dev/dl/) 1.27.5 or later and open a terminal at the repository root. Each setup below builds a single Windows executable with [MyGo Native UI](https://github.com/egoist/mygo). The app runs without WebView2 or a separate .NET installation.
 
@@ -56,7 +56,7 @@ Quit the existing tray instance before switching privileges. Right-click the EXE
 
 Live preferences and recovery records are stored in `%APPDATA%\XiControlMyGo\settings.json`. This file can contain device instance IDs. Re-enable devices before removing it. If needed, use Windows Device Manager to re-enable the specific HID device. Simulators keep changes in memory. The `--report` command always runs read-only and skips restoration.
 
-## Monitor and key bindings
+## Monitor, key bindings and touchpad
 
 Click the graph icon in the panel or choose **监视器** from the tray menu. Double-click a chart to cycle through the full view, [compact strip](docs/compact.png) and [large readout](docs/large.png). Right-click a chart to choose the metric for the large readout and the optional tray icon.
 
@@ -74,12 +74,18 @@ Click the graph icon in the panel or choose **监视器** from the tray menu. Do
 | [按键 · Keys](docs/keys.png) | Choose from 22 actions for each of the three Mi gestures and the Settings, AI, Projection and Copilot keys. With the panel open, the Settings key toggles charging protection. By default, Windows handles Copilot. A custom binding registers Win + Shift + F23 if available. |
 | [提示 · On-screen hints](docs/osd-settings.png) | Pick one of nine positions on the display under the pointer, adjust opacity and duration, or disable the fade. Preview the [overlay](docs/osd.png). Toggle Caps Lock, Num Lock, Fn lock and Windows key lock independently. Classic can simulate backlight, microphone, Caps Lock and weak power events. |
 | [触控板 · Touchpad](docs/touchpad.png) | Choose 8, 10, 12, 15 or 20 mm and enable **底部防误触**. This requests a bottom exclusion zone on a supported Precision Touchpad. It defaults to off with 12 mm selected. Highest sensitivity can interfere with rejection. |
+| [滑动 · Edge gestures](docs/edges.png) | In Classic, enable **边缘调节** and drag up or down inside either blue strip. The left strip changes brightness and the right changes volume. Try swapping sides, changing the width or sensitivity, and toggling the [level indicator](docs/level.png). |
+| [按压 · Pressure](docs/pressure.png) | Choose a click strength and pressure threshold. Map a heavy press to any key action, a right click, a middle click or a double click. Compare **轻按**, **重按** and **拖动** in Classic. |
 
 Try **试用** in Classic first. System actions display a preview. For **自定义启动**, select **编辑目标**, enter the full path or HTTP(S) URL and enter program arguments separately. Spaces and variables such as `%USERPROFILE%` are supported. The app requests a non-elevated launch for the desktop user and stops if it cannot verify that account. Paths and arguments are saved in plain text. Keep secrets out of them.
 
 Physical shortcuts require an elevated live session and compatible hardware. A firmware microphone event can mute or unmute the default Windows recording device. The [key map](events.go) supports model-specific overrides. For example, set `"KeyCodes": {"miDown":"0x18","miUp":"0x19"}` in the settings file while the app is closed. Each override replaces that slot's aliases. The Keys page lets you copy the last 32 unmapped vendor events from the current session.
 
-**Live touchpad changes affect all users and survive quitting.** Applying a change requests a restart of the touchpad collection. Keep a mouse handy. Switch the feature off before removing the app or its settings to restore the original value. If another tool changed it, that change is preserved.
+**Edge gestures and heavy press actions start off.** In an elevated live session, start a vertical stroke at the edge with one finger. A second finger cancels it until you lift both. The app leaves Windows side zones unchanged, so the pointer may also move. For mouse mappings, the app can hold a left click for up to 130 ms while one finger is on the pad. This may also affect an external mouse used at the same time.
+
+On supported BLTP7853 devices, select **读取设置** to read the current values before adjusting click strength, pressure or slide strength. Changing a preset or enabling or disabling heavy press feedback writes to the device and checks the result. To disable feedback, select **无动作**. If the device cannot be read, **仅停止监听** clears the mapping and leaves device settings intact. Live writes and persistence across reboots still need testing.
+
+**Bottom rejection affects all users and survives quitting.** Applying a change requests a restart of the touchpad collection. Keep a mouse handy. Switch the feature off before removing the app or its settings to restore the original value. If another tool changed it, that change is preserved.
 
 ## Power and display
 

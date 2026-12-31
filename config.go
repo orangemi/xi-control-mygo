@@ -21,6 +21,7 @@ type touchPref struct {
 	Owned           ownership
 }
 type settings struct {
+	Gestures padSettings
 	Curtain  curtainSettings
 	Meters   meterPreferences
 	OSD      osdSettings
@@ -42,7 +43,7 @@ type settings struct {
 }
 
 func defaults() settings {
-	return settings{Curtain: curtainSettings{MM: 12}, OSD: osdSettings{Position: 7, Opacity: 95, Fade: true}, Meters: defaultMeters(), Bindings: defaultBindings(), automation: newAutomation(), Threshold: 80, HoldMS: 400, DoubleMS: 300, OSDMS: 2800, Theme: "深色"}
+	return settings{Gestures: defaultPadSettings(), Curtain: curtainSettings{MM: 12}, OSD: osdSettings{Position: 7, Opacity: 95, Fade: true}, Meters: defaultMeters(), Bindings: defaultBindings(), automation: newAutomation(), Threshold: 80, HoldMS: 400, DoubleMS: 300, OSDMS: 2800, Theme: "深色"}
 }
 func (c *settings) touch(kind string) *touchPref {
 	if kind == "touchscreen" {
@@ -76,7 +77,7 @@ func loadSettings() (settings, error) {
 	if c.Bindings[copilotKey] == "" {
 		c.Bindings[copilotKey] = "无动作"
 	}
-	if err != nil || !c.Curtain.valid() || !c.OSD.valid() || !c.automation.valid() || !c.Meters.valid() || !validBindings(c.Bindings) || !slices.Contains(hw.Thresholds, c.Threshold) ||
+	if err != nil || !c.Gestures.valid() || !c.Curtain.valid() || !c.OSD.valid() || !c.automation.valid() || !c.Meters.valid() || !validBindings(c.Bindings) || !slices.Contains(hw.Thresholds, c.Threshold) ||
 		(c.Target != 0 && c.Target != 100 && c.Target != c.Threshold) ||
 		c.HoldMS < 0 || c.HoldMS > 2000 || c.DoubleMS < 0 || c.DoubleMS > 1000 || c.OSDMS < 500 || c.OSDMS > 10000 {
 		return defaults(), fmt.Errorf("配置损坏，已停用写入")

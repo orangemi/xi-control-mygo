@@ -40,3 +40,7 @@ func ReadMode(context.Context) Firmware { return unavailable(Unsupported) }
 func (System) SetCurtain(_ context.Context, _ Device, old, _ CurtainValue) (CurtainValue, error) {
 	return old, ErrAccess
 }
+
+func WatchPad(context.Context, Device, PadOptions, func(PadStep, error)) error { return ErrAccess }
+func ReadForce(context.Context, Device) (Force, error)                         { return Force{}, ErrAccess }
+func SetForce(context.Context, Device, ForceField, int, int) error             { return ErrAccess }

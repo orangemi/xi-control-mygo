@@ -81,7 +81,7 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 			if c.Meters.Sensor != "" && !slices.Contains(names, c.Meters.Sensor) {
 				names = append(names, c.Meters.Sensor)
 			}
-			choose("温度来源", labelOr(c.Meters.Sensor, "热点"), append([]string{"热点"}, names...), func(name string) {
+			choose(p, "温度来源", labelOr(c.Meters.Sensor, "热点"), append([]string{"热点"}, names...), func(name string) {
 				if name == "热点" {
 					name = ""
 				}
@@ -98,12 +98,34 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 		})
 		note("最多保留最近 60 个采样点。缺失的指标显示为短横线，温度达到 85 °C 时标红。")
 	case "触控板":
-		guard := c.Curtain
 		info := r.Touchpad
-		if i, st := r.PhysicalIndex("touchpad"); st != hw.OK || info.State != hw.OK || r.Devices[i].Problem != 0 {
-			note("无法调整防误触 · " + r.DeviceStatus("touchpad") + " · " + info.State.String())
+		if _, ok := padDevice(r); !ok || c.Pad.Hidden {
+			note("请先显示并启用唯一的物理触控板 · " + r.DeviceStatus("touchpad"))
 			break
 		}
+		tab := a.pad.tab.Get()
+		if tab == "滑动" && !info.Raw || tab == "按压" && !info.Haptic {
+			tab = "防误触"
+		}
+		row().Children(func() {
+			for _, item := range []string{"防误触", "滑动", "按压"} {
+				if item == "滑动" && !info.Raw || item == "按压" && !info.Haptic {
+					continue
+				}
+				option("触控板"+item, item, tab == item, func() { a.pad.tab.Set(item) })
+			}
+			ui.Spacer()
+			ui.Text(a.pad.status).Style(s.FontSize(11), s.TextColor(p.dim), s.Shrink(1))
+		})
+		if tab != "防误触" {
+			a.gesturePage(p, r, c, tab, line, option, note, rule)
+			break
+		}
+		if info.State != hw.OK {
+			note("底部区域 · " + info.State.String())
+			break
+		}
+		guard := c.Curtain
 		line("底部防误触", func() {
 			option("底部防误触", "启用", guard.Active, func() { a.curtain(!guard.Active, guard.MM) })
 			ui.Text("  " + fmt.Sprintf("%d mm", guard.MM)).Style(s.TextColor(p.dim))
@@ -204,7 +226,7 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 				rule()
 			}
 			line(title, func() {
-				choose(title, c.Bindings[i], actions, func(action string) { a.configure(func(v *settings) { v.Bindings[i] = action }) })
+				choose(p, title, c.Bindings[i], actions, func(action string) { a.configure(func(v *settings) { v.Bindings[i] = action }) })
 				if c.Bindings[i] == "自定义启动" {
 					option("编辑"+title, "编辑目标", false, func() { a.editingKey.Set(i) })
 				}
