@@ -68,6 +68,11 @@ func systemProbe() Reader {
 				inv.HID = Failed
 				inv.Issues = append(inv.Issues, err.Error())
 			}
+			if _, st := inv.PhysicalIndex("touchpad"); st == OK {
+				inv.Touchpad = padInfo()
+			} else {
+				inv.Touchpad.State = st
+			}
 			return inv
 		},
 		Firmware: func(ctx context.Context) Firmware {
@@ -97,4 +102,12 @@ func (System) Firmware(ctx context.Context, before Firmware, mode string, limit 
 	f, err := verify(before, raw, mode, limit)
 	f.AdapterKnown, f.AdapterWatts, f.Health = before.AdapterKnown, before.AdapterWatts, before.Health
 	return f, err
+}
+
+func ReadMode(ctx context.Context) Firmware {
+	var raw reply
+	if st := query(ctx, firmwareScript, &raw); st != OK {
+		return unavailable(st)
+	}
+	return decode(raw)
 }

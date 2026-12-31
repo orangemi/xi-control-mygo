@@ -14,6 +14,7 @@ import (
 )
 
 type machine struct {
+	simulation
 	writes   []string
 	reject   error
 	fallback bool
@@ -168,6 +169,11 @@ func TestSettingsFile(t *testing.T) {
 	t.Setenv("HOME", dir)
 	c := defaults()
 	c.SyncPower = true
+	c.Meters.Tray = true
+	c.OSD.Hidden[1] = true
+	c.KeyCodes[0x42] = "miDown"
+	c.Meters.Sensor = "CPU Package"
+	c.Bindings[miHold] = "监视器"
 	c.Curves[0].train(120, 54)
 	c.Rates[1] = 90
 	for _, v := range []int{70, 60} {
@@ -183,6 +189,12 @@ func TestSettingsFile(t *testing.T) {
 	if err != nil || !strings.HasPrefix(path, dir) {
 		t.Fatal(path, err)
 	}
+	if err := os.WriteFile(path, []byte(`{"Threshold":60,"Bindings":["循环性能","切换限充","快捷面板","切换限充","Copilot","投影"]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := loadSettings(); err != nil || got.Threshold != 60 || got.OSD != defaults().OSD || got.Curtain.MM != 12 || got.Meters != defaultMeters() || got.Bindings != defaultBindings() {
+		t.Fatal("M2 migration", got, err)
+	}
 	if err := os.WriteFile(path, []byte(`{"Target": 25}`), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -192,13 +204,13 @@ func TestSettingsFile(t *testing.T) {
 }
 func TestGestures(t *testing.T) {
 	queue := make(chan func(), 10)
-	var actions []string
+	var actions []int
 	g := gesture{}
 	defer g.reset()
 	c := defaults()
 	c.HoldMS, c.DoubleMS = 10, 10
 	key := func(down bool) {
-		g.input(down, c, func(fn func()) { queue <- fn }, func(s string) { actions = append(actions, s) })
+		g.input(down, c, func(fn func()) { queue <- fn }, func(s int) { actions = append(actions, s) })
 	}
 	wait := func() {
 		select {
@@ -225,7 +237,7 @@ func TestGestures(t *testing.T) {
 	c.HoldMS, c.DoubleMS = 0, 0
 	key(true)
 	key(false)
-	if !slices.Equal(actions, []string{"next", "charge", "panel", "next"}) {
+	if !slices.Equal(actions, []int{miTap, miDouble, miHold, miTap}) {
 		t.Fatal(actions)
 	}
 }
@@ -237,7 +249,7 @@ func TestSettingsView(t *testing.T) {
 			t.Fatal(err, tt.Texts())
 		}
 	}
-	p.mi("next")
+	p.trigger(miTap)
 	if p.report.Peek().Firmware.Mode != "全速" || p.report.Peek().Firmware.Limit != 60 || p.cfg.Peek().DoubleMS != 0 || !p.light.Peek() || p.live != defaults() {
 		t.Fatal(p.cfg.Peek(), p.report.Peek())
 	}

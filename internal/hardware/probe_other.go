@@ -16,7 +16,7 @@ func (System) Firmware(context.Context, Firmware, string, int) (Firmware, error)
 	return Firmware{}, ErrAccess
 }
 func (System) Toggle(context.Context, Device, bool, bool) (Device, error) { return Device{}, ErrAccess }
-func WatchMi(context.Context, func(string))                               {}
+func WatchMi(context.Context, func(KeyEvent))                             {}
 
 func (System) SetLid(string, int, int) error                 { return ErrAccess }
 func (System) SetOverlay(bool, Policy, string) error         { return ErrAccess }
@@ -27,3 +27,16 @@ func ReadLid(string) *int                                    { return nil }
 func PlayAlert(string) error                                 { return ErrAccess }
 
 func Samples(context.Context, bool, func(Sample)) {}
+
+func LiveMetrics(context.Context, int, func(Metrics)) error { return ErrAccess }
+
+func Shortcut(string) error { return ErrAccess }
+
+func Launch(context.Context, LaunchTarget) error { return ErrAccess }
+func Microphone(*bool) (bool, error)             { return false, ErrAccess }
+
+func ReadMode(context.Context) Firmware { return unavailable(Unsupported) }
+
+func (System) SetCurtain(_ context.Context, _ Device, old, _ CurtainValue) (CurtainValue, error) {
+	return old, ErrAccess
+}

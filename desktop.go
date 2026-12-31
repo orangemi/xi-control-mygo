@@ -4,11 +4,11 @@ import (
 	"flag"
 	"fmt"
 	"slices"
-	"strings"
+
 	"time"
 
 	"github.com/egoist/mygo"
-	s "github.com/egoist/mygo/style"
+
 	"github.com/egoist/mygo/ui"
 	hw "github.com/orangemi/xi-control-mygo/internal/hardware"
 )
@@ -21,7 +21,7 @@ func item(label string, run func()) *mygo.MenuItem {
 	return &mygo.MenuItem{Label: label, Click: func(*mygo.MenuItem, *mygo.Window) { run() }}
 }
 func (a *panel) menu(show func(bool)) *mygo.Menu {
-	items := []*mygo.MenuItem{item("快速设置", func() { show(false) })}
+	items := []*mygo.MenuItem{item("快速设置", func() { show(false) }), item("监视器", a.monitor.open)}
 	if r := a.report.Peek(); r != nil {
 		cfg := a.cfg.Peek()
 		f := r.Firmware
@@ -123,72 +123,6 @@ func (a *panel) desktop(tray *mygo.Tray, show func(bool)) {
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) { a.stop(); stopPower(); stopOSD(); tray.Destroy() })
 }
 
-func (a *panel) overlay() func() {
-	const w, h = 384, 60
-	var osd *mygo.Window
-	var timer *time.Timer
-	var seq int
-	text := ui.NewSignal("")
-	a.notify = func(msg string) {
-		if osd == nil {
-			osd = mygo.NewWindow(mygo.WindowOptions{
-				Title: title + " · 提示", Width: w, Height: h, Hidden: true, Frameless: true, Transparent: true,
-				DisableShadow: true, AlwaysOnTop: true, SkipTaskbar: true, DisableFocus: true, IgnoreMouseEvents: true,
-				Content: ui.View(func() {
-					ui.Current().Root().Style(s.Background(s.Transparent))
-					ui.Dynamic(func() {
-						p := dark
-						if a.light.Get() {
-							p = bright
-						}
-						row().Style(s.Background(p.card), s.Radius(16), s.PaddingX(18), s.Height(h), s.BorderWidth(1), s.BorderColor(p.border)).Children(func() {
-							msg := text.Get()
-							icon := "智能"
-							switch {
-							case strings.Contains(msg, "失败"):
-								icon = "错误"
-							case strings.Contains(msg, "触摸屏"):
-								icon = "touchscreen"
-							case strings.Contains(msg, "触控板"):
-								icon = "touchpad"
-							case strings.Contains(msg, "充电"):
-								icon = "电池"
-							default:
-								if r := a.report.Get(); r != nil && r.Firmware.Mode != "" {
-									icon = r.Firmware.Mode
-								}
-							}
-							ui.Image(icons[icon]).Style(s.Width(30), s.Height(30))
-							ui.Text(msg).Style(s.TextColor(p.text), s.FontSize(14), s.Shrink(1))
-						})
-					})
-				}),
-			})
-		}
-		text.Set(msg)
-		wa := currentDisplay().WorkArea
-		osd.SetPosition(wa.X+(wa.Width-w)/2, wa.Y+wa.Height-h-56)
-		osd.ShowInactive()
-		if timer != nil {
-			timer.Stop()
-		}
-		seq++
-		id := seq
-		timer = time.AfterFunc(time.Duration(a.cfg.Peek().OSDMS)*time.Millisecond, func() {
-			a.post(func() {
-				if id == seq && a.running {
-					osd.Hide()
-				}
-			})
-		})
-	}
-	return func() {
-		if timer != nil {
-			timer.Stop()
-		}
-	}
-}
-
 // MyGo exposes a resume event but only a query for AC status. Poll that
 // cheap Windows flag and run a full scan only after the transition settles.
 func (a *panel) powerEvents() func() {
@@ -209,10 +143,24 @@ func (a *panel) powerEvents() func() {
 		})
 	}
 	reset := func() { a.lightEpoch++; a.state.Light = lightState{} }
-	lockOff := mygo.Power.OnLockScreen(func() { a.locked = true; reset() })
+	lockOff := mygo.Power.OnLockScreen(func() { a.locked = true; a.gesture.reset(); reset() })
 	unlockOff := mygo.Power.OnUnlockScreen(func() { a.locked = false; reset() })
-	suspendOff := mygo.Power.OnSuspend(func() { a.sleeping = true; a.stopSamples(); reset(); a.stopWatch() })
-	off := mygo.Power.OnResume(func() { a.sleeping = false; reset(); a.stopWatch(); refresh() })
+	suspendOff := mygo.Power.OnSuspend(func() {
+		a.sleeping = true
+		a.syncCopilot()
+		a.monitor.stop()
+		a.stopSamples()
+		reset()
+		a.stopWatch()
+	})
+	off := mygo.Power.OnResume(func() {
+		a.sleeping = false
+		a.syncCopilot()
+		a.monitor.sync()
+		reset()
+		a.stopWatch()
+		refresh()
+	})
 	last := mygo.Power.IsOnBattery()
 	ticker := time.NewTicker(2 * time.Second)
 	done := make(chan struct{})
@@ -228,6 +176,13 @@ func (a *panel) powerEvents() func() {
 					}
 					if now := mygo.Power.IsOnBattery(); now != last {
 						last = now
+						if a.source.Peek() == hw.Live {
+							if now {
+								a.feedback("电源 · 电池供电")
+							} else {
+								a.feedback("电源 · 已接电源")
+							}
+						}
 						reset()
 						refresh()
 					} else {

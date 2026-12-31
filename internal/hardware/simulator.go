@@ -69,6 +69,10 @@ func (s simulator) Read(ctx context.Context) Report {
 	inv.Environment = Environment{Bright: &bright, FullMWh: &full, DesignMWh: &design, Cycles: &cycles, BatteryMW: &mw,
 		Display: Display{Name: "internal", Width: 2880, Height: 1800, Depth: 32, Hz: 120, Rates: []int{60, 90, 120}},
 		Policy:  Policy{Scheme: BalancedPlan, Overlay: "平衡", Service: "stopped", Adaptive: &adaptive, LidAC: &lid}}
+	_, inv.Touchpad.State = inv.PhysicalIndex("touchpad")
+	if Scenario(s) == Echo {
+		inv.Touchpad.HighestSensitivity = true
+	}
 	if inv.Light == OK {
 		inv.Lux = &lux
 	}
