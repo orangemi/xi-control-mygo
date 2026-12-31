@@ -24,7 +24,7 @@ func (a *panel) gesturePage(p palette, r *hw.Report, c settings, tab string, lin
 				option(name+labels[i], labels[i], f.Value(key) == v, func() { a.changeForce(key, v, "") })
 			}
 			if !slices.Contains(levels, f.Value(key)) {
-				ui.Text(fmt.Sprintf("当前 %d", f.Value(key))).Style(s.TextColor(p.dim))
+				ui.Text(p.tr(fmt.Sprintf("当前 %d", f.Value(key)))).Style(s.TextColor(p.dim))
 			}
 		})
 	}
@@ -32,7 +32,7 @@ func (a *panel) gesturePage(p palette, r *hw.Report, c settings, tab string, lin
 		line("设备设置", func() {
 			option("读取振感", "读取设置", false, a.readForce)
 			if f.Pressure == 0 {
-				ui.Text("读取后可调整，修改会保存到设备。").Style(s.TextColor(p.dim), s.FontSize(12))
+				ui.Text(p.tr("读取后可调整，修改会保存到设备。")).Style(s.TextColor(p.dim), s.FontSize(12))
 			}
 		})
 	}
@@ -58,7 +58,7 @@ func (a *panel) gesturePage(p palette, r *hw.Report, c settings, tab string, lin
 			for i, name := range []string{"快", "标准", "慢"} {
 				option("灵敏度"+name, name, g.Swipes == i+1, func() { edit(func(c *padSettings) { c.Swipes = i + 1 }) })
 			}
-			ui.Text(fmt.Sprintf("约 %d 次完整滑动调满", g.Swipes)).Style(s.FontSize(12), s.TextColor(p.dim))
+			ui.Text(p.tr(fmt.Sprintf("约 %d 次完整滑动调满", g.Swipes))).Style(s.FontSize(12), s.TextColor(p.dim))
 		})
 		a.padPreview(p, g, info, sim)
 		if sim {
@@ -86,7 +86,7 @@ func (a *panel) gesturePage(p palette, r *hw.Report, c settings, tab string, lin
 	if !sim {
 		if g.Heavy != "无动作" {
 			line("当前重按", func() {
-				ui.Text(g.Heavy).Style(s.TextColor(p.dim))
+				ui.Text(p.tr(g.Heavy)).Style(s.TextColor(p.dim))
 				option("停止重按", "仅停止监听", false, func() {
 					edit(func(v *padSettings) { v.Heavy = "无动作" })
 				})
@@ -106,8 +106,8 @@ func (a *panel) gesturePage(p palette, r *hw.Report, c settings, tab string, lin
 	}
 	rule()
 	line("单指重按", func() {
-		choices := append([]string{"右击", "中击", "双击"}, actions...)
-		choose(p, "重按动作", g.Heavy, choices, func(name string) { a.changeForce(hw.HeavyFeedback, 0, name) })
+		choices := append([]string{"右击", "中击", "双击"}, c.availableActions()...)
+		choose(p, "重按动作", c.activeAction(g.Heavy), choices, func(name string) { a.changeForce(hw.HeavyFeedback, 0, name) })
 		if g.Heavy == "自定义启动" {
 			option("编辑重按", "编辑目标", false, func() { a.editingKey.Set(keyCount) })
 		}
@@ -163,8 +163,8 @@ func (a *panel) padPreview(p palette, g padSettings, info hw.PadInfo, sim bool) 
 	row().Style(s.Justify(s.Center), s.Gap(20)).Children(func() {
 		label := func(axis string) {
 			ui.Column().Style(s.Gap(6), s.Align(s.Center), s.Width(85)).Children(func() {
-				ui.Text(axis).Style(s.TextColor(p.dim))
-				ui.Text(func() string {
+				ui.Text(p.tr(axis)).Style(s.TextColor(p.dim))
+				p.dynamic(func() string {
 					if !sim {
 						return "↑   ↓"
 					}
@@ -182,7 +182,7 @@ func (a *panel) padPreview(p palette, g padSettings, info hw.PadInfo, sim bool) 
 		if g.Edges {
 			bg = p.cell.Mix(blue, .55)
 		}
-		pad := ui.Box().Label("滑动预览").Style(s.Width(w), s.Height(h), s.Background(p.cell), s.Radius(12), s.BorderWidth(1), s.BorderColor(p.border), s.Align(s.Center), s.Justify(s.Center))
+		pad := ui.Box().Label(p.tr("滑动预览")).Style(s.Width(w), s.Height(h), s.Background(p.cell), s.Radius(12), s.BorderWidth(1), s.BorderColor(p.border), s.Align(s.Center), s.Justify(s.Center))
 		pad.Draw(func(b *ui.Painter, area ui.Rect) {
 			for _, x := range []float32{area.X + 3, area.X + area.W - strip - 3} {
 				b.Fill(ui.Rect{X: x, Y: area.Y + 3, W: strip, H: area.H - 6}, bg, 8)
@@ -197,7 +197,7 @@ func (a *panel) padPreview(p palette, g padSettings, info hw.PadInfo, sim bool) 
 				}
 			}
 		})
-		pad.Children(func() { ui.Text(fmt.Sprintf("%d mm  ·  %d mm", g.StripMM, g.StripMM)).Style(s.TextColor(p.dim)) })
+		pad.Children(func() { ui.Text(p.tr(fmt.Sprintf("%d mm  ·  %d mm", g.StripMM, g.StripMM))).Style(s.TextColor(p.dim)) })
 		if sim && g.Edges {
 			pad.OnPointer(func(e ui.PointerEvent) {
 				switch e.Kind {

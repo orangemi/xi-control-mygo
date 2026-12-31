@@ -95,10 +95,7 @@ func (d *dashboard) view() {
 		}
 	})
 	ui.Dynamic(func() {
-		p := dark
-		if a.light.Get() {
-			p = bright
-		}
+		p := a.palette()
 		prefs := a.cfg.Get().Meters
 		h := d.history.Get()
 		m := h.last()
@@ -123,13 +120,13 @@ func (d *dashboard) view() {
 				if source != hw.Live {
 					name = "模拟 · " + source.Label()
 				}
-				ui.Text(name).Style(s.TextColor(p.dim), s.FontSize(12))
+				ui.Text(p.tr(name)).Style(s.TextColor(p.dim), s.FontSize(12))
 				if layout != 2 {
 					label := "等待读数"
 					if !m.At.IsZero() {
 						label = m.At.Format("15:04:05")
 					}
-					ui.Text(fmt.Sprintf("%s   ·   %d 秒", label, prefs.Seconds)).Style(s.FontSize(11), s.TextColor(p.dim))
+					ui.Text(p.tr(fmt.Sprintf("%s   ·   %d 秒", label, prefs.Seconds))).Style(s.FontSize(11), s.TextColor(p.dim))
 				}
 				ui.Spacer()
 				for i, name := range layoutNames {
@@ -137,7 +134,7 @@ func (d *dashboard) view() {
 					if i == layout {
 						bg = p.cell.Mix(blue, .26)
 					}
-					p.button(name, func() { a.configure(func(c *settings) { c.Meters.Layout = i }) }).Style(s.Height(27), s.PaddingX(9), s.Background(bg), s.Radius(7)).Children(func() { ui.Text(name).Style(s.FontSize(12)) })
+					p.button(name, func() { a.configure(func(c *settings) { c.Meters.Layout = i }) }).Style(s.Height(27), s.PaddingX(9), s.Background(bg), s.Radius(7)).Children(func() { ui.Text(p.tr(name)).Style(s.FontSize(12)) })
 				}
 			})
 			if layout == 2 {
@@ -145,9 +142,9 @@ func (d *dashboard) view() {
 				color := meterColor(p, m, name, sensor)
 				ui.Column().OnPointer(interact).Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 					row().Children(func() {
-						ui.Text(name).Style(s.FontSize(16), s.FontWeight(s.Bold))
+						ui.Text(p.tr(name)).Style(s.FontSize(16), s.FontWeight(s.Bold))
 						ui.Spacer()
-						ui.Text(meterText(m, name, sensor)).Style(s.FontSize(32), s.FontWeight(s.Bold), s.TextColor(color))
+						ui.Text(p.tr(meterText(m, name, sensor))).Style(s.FontSize(32), s.FontWeight(s.Bold), s.TextColor(color))
 					})
 					chart(h, name, sensor, color, p.cell, 46)
 				})
@@ -158,8 +155,8 @@ func (d *dashboard) view() {
 					for _, name := range meterNames {
 						color := meterColor(p, m, name, sensor)
 						ui.Column().OnPointer(interact).Style(s.Grow(1), s.Width(0), s.Gap(5)).Children(func() {
-							ui.Text(name).Style(s.FontSize(11), s.TextColor(p.dim))
-							ui.Text(meterText(m, name, sensor)).Style(s.FontSize(13), s.TextColor(color), s.FontWeight(s.Bold))
+							ui.Text(p.tr(name)).Style(s.FontSize(11), s.TextColor(p.dim))
+							ui.Text(p.tr(meterText(m, name, sensor))).Style(s.FontSize(13), s.TextColor(color), s.FontWeight(s.Bold))
 							chart(h, name, sensor, color, p.cell, 16)
 						})
 					}
@@ -172,11 +169,11 @@ func (d *dashboard) view() {
 						color := meterColor(p, m, name, sensor)
 						ui.Column().OnPointer(interact).Style(s.Width(0), s.Grow(1), s.Height(109), s.Padding(9, 12), s.Radius(12), s.Background(p.cell), s.Justify(s.SpaceBetween)).Children(func() {
 							row().Children(func() {
-								ui.Text(name).Style(s.FontSize(13), s.FontWeight(s.Bold))
+								ui.Text(p.tr(name)).Style(s.FontSize(13), s.FontWeight(s.Bold))
 								ui.Spacer()
-								ui.Text(metricDetail(m, name, sensor)).Style(s.FontSize(11), s.Shrink(1), s.NoWrap(true), s.TextColor(p.dim))
+								ui.Text(p.tr(metricDetail(m, name, sensor))).Style(s.FontSize(11), s.Shrink(1), s.NoWrap(true), s.TextColor(p.dim))
 							})
-							ui.Text(meterText(m, name, sensor)).Style(s.TextColor(color), s.FontWeight(s.Bold), s.FontSize(20))
+							ui.Text(p.tr(meterText(m, name, sensor))).Style(s.TextColor(color), s.FontWeight(s.Bold), s.FontSize(20))
 							chart(h, name, sensor, color, p.cell.Mix(p.border, .6), 37)
 						})
 					}
@@ -191,9 +188,9 @@ func (d *dashboard) view() {
 						power = charger(r.Firmware, a.cfg.Get().WeakWatts)
 					}
 				}
-				ui.Text(power)
+				ui.Text(p.tr(power))
 				ui.Spacer()
-				ui.Text("双击图表切换视图 · 右键选择指标")
+				ui.Text(p.tr("双击图表切换视图 · 右键选择指标"))
 			})
 		})
 	})

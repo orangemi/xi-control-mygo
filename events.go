@@ -88,7 +88,7 @@ func (k *keyCodes) kind(code byte) string {
 const copilotChord = "Super+Shift+F23"
 
 func (a *panel) syncCopilot() {
-	wanted := a.running && !a.sleeping && a.writable() && a.cfg.Peek().Bindings[copilotKey] != "无动作"
+	wanted := a.running && !a.sleeping && a.writable() && a.cfg.Peek().activeAction(a.cfg.Peek().Bindings[copilotKey]) != "无动作"
 	if wanted == a.copilotRegistered {
 		return
 	}

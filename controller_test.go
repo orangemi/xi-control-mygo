@@ -244,7 +244,7 @@ func TestGestures(t *testing.T) {
 func TestSettingsView(t *testing.T) {
 	p := demo(t, hw.Classic)
 	tt := ui.NewTester(p.settingsView, settingsWidth, settingsHeight)
-	for _, name := range []string{"保护60%", "触控板显示", "接电模式高性能", "浅色", "双击关闭", "预览提示"} {
+	for _, name := range []string{"电池", "保护60%", "功能", "触控板显示", "性能", "接电模式高性能", "常规", "浅色", "双击关闭", "预览提示"} {
 		if err := tt.Click(name); err != nil {
 			t.Fatal(err, tt.Texts())
 		}

@@ -71,7 +71,7 @@ func meterColor(p palette, m hw.Metrics, name, sensor string) s.Color {
 		return s.Hex("#ff5b58")
 	}
 	color := meterColors[name]
-	if p == bright {
+	if p.card == bright.card {
 		return color.Mix(p.text, .32)
 	}
 	return color
@@ -177,7 +177,7 @@ func (d *dashboard) position() {
 func (d *dashboard) open() {
 	if d.window == nil {
 		w, h := dimensions(d.app.cfg.Peek().Meters.Layout)
-		d.window = mygo.NewWindow(mygo.WindowOptions{Title: title + " · 监视器", Width: w, Height: h, UseContentSize: true, Hidden: true, DisableMaximize: true, DisableResize: true, Content: ui.View(d.view)})
+		d.window = mygo.NewWindow(mygo.WindowOptions{Title: title + d.app.lang.Peek().tr(" · 监视器"), Width: w, Height: h, UseContentSize: true, Hidden: true, DisableMaximize: true, DisableResize: true, Content: ui.View(d.view)})
 		d.window.SetIcon(trayIcon())
 		d.window.OnClose(func(e *mygo.CloseEvent) {
 			if e.Quitting {
@@ -208,6 +208,9 @@ func (d *dashboard) sync() {
 		d.stop()
 		return
 	}
+	if d.window != nil {
+		d.window.SetTitle(title + a.lang.Peek().tr(" · 监视器"))
+	}
 	prefs := a.cfg.Peek().Meters
 	src := a.source.Peek()
 	if d.visible && d.window != nil {
@@ -224,7 +227,7 @@ func (d *dashboard) sync() {
 		d.icon = nil
 	}
 	if prefs.Tray && d.icon == nil {
-		icon, err := mygo.NewTray(mygo.TrayOptions{Icon: trayIcon(), ToolTip: "Xi Control · 监视器"})
+		icon, err := mygo.NewTray(mygo.TrayOptions{Icon: trayIcon(), ToolTip: a.lang.Peek().tr("Xi Control · 监视器")})
 		if err != nil {
 			a.message.Set("创建指标托盘失败")
 		} else {
@@ -317,7 +320,7 @@ func (d *dashboard) menu() *mygo.Menu {
 		if name == p.Metric {
 			label = "✓ " + label
 		}
-		items = append(items, item(label, func() { d.app.configure(func(c *settings) { c.Meters.Metric = name }) }))
+		items = append(items, d.app.item(label, func() { d.app.configure(func(c *settings) { c.Meters.Metric = name }) }))
 	}
 	return mygo.NewMenu(items)
 }
@@ -364,5 +367,5 @@ func (d *dashboard) updateTray() {
 		tip += " · " + labelOr(p.Sensor, "热点")
 	}
 	d.icon.SetIcon(trayMeterImage(value, color), false)
-	d.icon.SetToolTip(tip)
+	d.icon.SetToolTip(d.app.lang.Peek().tr(tip))
 }

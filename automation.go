@@ -332,3 +332,33 @@ func charger(f hw.Firmware, weak int) string {
 	}
 	return fmt.Sprintf("%s %d W", label, f.AdapterWatts)
 }
+
+func chargerBadge(r *hw.Report, weak int) string {
+	if r.Online == nil || !*r.Online || !r.Firmware.AdapterKnown {
+		return ""
+	}
+	if r.Firmware.AdapterWatts == 0 {
+		return "?"
+	}
+	if r.Firmware.AdapterWatts < weak {
+		return "!"
+	}
+	return ""
+}
+
+func powerStatus(r *hw.Report, onBattery bool) string {
+	label := "电源 · 已接电源"
+	if onBattery {
+		label = "电源 · 电池供电"
+	}
+	if r == nil {
+		return label
+	}
+	if r.Percent != nil {
+		label += fmt.Sprintf(" · %d%%", *r.Percent)
+	}
+	if !onBattery && r.Firmware.LimitState == hw.OK {
+		label += " · 上限 " + r.Firmware.LimitLabel()
+	}
+	return label
+}

@@ -17,13 +17,16 @@ import (
 )
 
 func (a *panel) tabs(p palette) {
-	row().Children(func() {
-		for _, tab := range []string{"常规", "电源", "电池", "屏幕", "曲线", "触控板", "监控", "按键", "提示"} {
+	ui.Column().Style(s.Width(120), s.Gap(7)).Children(func() {
+		for _, tab := range []string{"常规", "功能", "电池", "屏幕", "曲线", "触控板", "性能", "按键", "提示", "监控"} {
+			if tab == "触控板" && a.cfg.Get().Pad.Hidden {
+				continue
+			}
 			bg, fg := p.cell, p.dim
 			if a.page.Get() == tab {
 				bg, fg = p.card.Mix(blue, .23), p.text
 			}
-			p.button(tab, func() { a.editingKey.Set(-1); a.page.Set(tab) }).Style(s.Height(34), s.PaddingX(2), s.Grow(1), s.Width(0), s.Background(bg), s.Radius(9)).Children(func() { ui.Text(tab).Style(s.TextColor(fg)) })
+			p.button(tab, func() { a.editingKey.Set(-1); a.page.Set(tab) }).Style(s.Height(39), s.PaddingX(12), s.Justify(s.Start), s.Width(s.Fill), s.Background(bg), s.Radius(9)).Children(func() { ui.Text(p.tr(tab)).Style(s.TextColor(fg)) })
 		}
 	})
 }
@@ -48,13 +51,15 @@ func batteryInfo(r *hw.Report) string {
 }
 
 func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func(string, func()), option func(string, string, bool, func()), rule func()) {
-	note := func(msg string) { ui.Text(msg).Style(s.TextColor(p.dim), s.FontSize(12), s.NoWrap(true)).Tooltip(msg) }
+	note := func(msg string) {
+		ui.Text(p.tr(msg)).Style(s.TextColor(p.dim), s.FontSize(12), s.NoWrap(true)).Tooltip(p.tr(msg))
+	}
 	toggle := func(label string, on bool, field func(*settings) *bool) {
 		option(label, label, on, func() { a.policy(func(v *settings) { *field(v) = !on }) })
 	}
 	step := func(name string, value, lo, hi, delta int, unit string, apply func(int)) {
 		option(name+"减少", "−", false, func() { apply(max(lo, value-delta)) })
-		ui.Text(fmt.Sprint(value) + unit).Style(s.Width(60))
+		ui.Text(p.tr(fmt.Sprint(value) + unit)).Style(s.Width(60))
 		option(name+"增加", "＋", false, func() { apply(min(hi, value+delta)) })
 	}
 	sim := a.source.Get() != hw.Live
@@ -115,7 +120,7 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 				option("触控板"+item, item, tab == item, func() { a.pad.tab.Set(item) })
 			}
 			ui.Spacer()
-			ui.Text(a.pad.status).Style(s.FontSize(11), s.TextColor(p.dim), s.Shrink(1))
+			p.dynamic(a.pad.status.Get).Style(s.FontSize(11), s.TextColor(p.dim), s.Shrink(1))
 		})
 		if tab != "防误触" {
 			a.gesturePage(p, r, c, tab, line, option, note, rule)
@@ -128,7 +133,7 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 		guard := c.Curtain
 		line("底部防误触", func() {
 			option("底部防误触", "启用", guard.Active, func() { a.curtain(!guard.Active, guard.MM) })
-			ui.Text("  " + fmt.Sprintf("%d mm", guard.MM)).Style(s.TextColor(p.dim))
+			ui.Text(p.tr("  " + fmt.Sprintf("%d mm", guard.MM))).Style(s.TextColor(p.dim))
 		})
 		note("屏蔽从底部区域开始的触摸。保留从上方移入的拖动和触控板实体按压。")
 		rule()
@@ -154,7 +159,7 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 					bg = p.cell.Mix(blue, .38)
 				}
 				row().Style(s.Height(float32(guard.MM)*3), s.Radius(8), s.Background(bg), s.Justify(s.Center)).Children(func() {
-					ui.Text(fmt.Sprintf("%s  ·  %d mm", label, guard.MM)).Style(s.FontSize(12))
+					ui.Text(p.tr(fmt.Sprintf("%s  ·  %d mm", label, guard.MM))).Style(s.FontSize(12))
 				})
 			})
 		})
@@ -226,7 +231,7 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 				rule()
 			}
 			line(title, func() {
-				choose(p, title, c.Bindings[i], actions, func(action string) { a.configure(func(v *settings) { v.Bindings[i] = action }) })
+				choose(p, title, c.activeAction(c.Bindings[i]), c.availableActions(), func(action string) { a.configure(func(v *settings) { v.Bindings[i] = action }) })
 				if c.Bindings[i] == "自定义启动" {
 					option("编辑"+title, "编辑目标", false, func() { a.editingKey.Set(i) })
 				}
@@ -251,7 +256,76 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 				})
 			})
 		}
-	case "电源":
+	case "功能":
+		for _, kind := range []string{"touchscreen", "touchpad"} {
+			name := deviceName(kind)
+			line(name, func() {
+				pref := c.touch(kind)
+				option(name+"显示", "显示开关", !pref.Hidden, func() {
+					a.configure(func(c *settings) { v := c.touch(kind); v.Hidden = !v.Hidden })
+				})
+				option(name+"保持关闭", "重启后保持关闭", pref.KeepOff, func() {
+					a.configure(func(c *settings) { v := c.touch(kind); v.KeepOff = !v.KeepOff })
+				})
+				if r != nil {
+					ui.Text(p.tr(r.DeviceStatus(kind))).Style(s.TextColor(p.dim))
+				}
+			})
+		}
+		rule()
+
+		line("保持唤醒", func() {
+			if !c.HideAwake {
+				option("保持唤醒", "保持唤醒", a.state.Awake, func() { a.dispatch("唤醒") })
+			}
+			toggle("允许定时熄屏", c.AllowDark, func(v *settings) *bool { return &v.AllowDark })
+			option("隐藏唤醒", "隐藏入口", c.HideAwake, func() {
+				if a.state.Awake {
+					a.feedback("请先关闭保持唤醒")
+					return
+				}
+				a.configure(func(v *settings) { v.HideAwake = !v.HideAwake })
+			})
+		})
+		note("保持唤醒期间仅接电合盖时阻止睡眠。使用电池时沿用系统合盖策略。")
+		line("单次操作", func() { option("关闭屏幕", "关闭屏幕", false, func() { a.dispatch("熄屏") }) })
+
+		line("刷新率", func() {
+			option("隐藏刷新率", "隐藏入口", c.HideRate, func() {
+				a.configure(func(v *settings) {
+					v.HideRate = !v.HideRate
+					if v.HideRate {
+						v.HoldRate = false
+						v.AutoRate = false
+					}
+				})
+			})
+		})
+		note("关闭时保留原有按键映射，重新显示后恢复。")
+	case "性能":
+		if r != nil {
+			all := defaults()
+			for src, name := range []string{"电池模式", "接电模式"} {
+				line(name, func() {
+					visible := c.visible(r, src)
+					for _, mode := range all.visible(r, src) {
+						if c.Rejected[0]&c.Rejected[1]&bit(mode) != 0 {
+							continue
+						}
+						option(name+mode, mode, slices.Contains(visible, mode), func() {
+							a.configure(func(v *settings) {
+								if !v.toggleMode(r, mode, src) {
+									a.feedback("每种供电至少保留两个模式")
+								}
+							})
+						})
+					}
+				})
+			}
+		}
+		ui.Text(p.tr("高亮的模式会出现在面板和 Mi 键循环中，每组至少保留两个。")).Style(s.FontSize(12), s.TextColor(p.dim))
+		rule()
+
 		line("启动与插拔", func() {
 			for _, mode := range []string{"不更改", "恢复上次", "固定当前", "按供电"} {
 				option(mode, mode, c.Startup == mode, func() {
@@ -284,25 +358,10 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 		rule()
 		line("系统模式", func() {
 			toggle("联动 Windows", c.SyncPower, func(v *settings) *bool { return &v.SyncPower })
-			ui.Text(labelOr(r.Policy.Overlay, "无法读取"))
+			ui.Text(p.tr(labelOr(r.Policy.Overlay, "无法读取")))
 		})
 		note(labelOr(conflict(r.Policy), "节能与静音对应最佳能效，智能与均衡对应平衡，高性能与全速对应最佳性能。"))
 		rule()
-		line("保持唤醒", func() {
-			if !c.HideAwake {
-				option("保持唤醒", "保持唤醒", a.state.Awake, func() { a.dispatch("唤醒") })
-			}
-			toggle("允许定时熄屏", c.AllowDark, func(v *settings) *bool { return &v.AllowDark })
-			option("隐藏唤醒", "隐藏入口", c.HideAwake, func() {
-				if a.state.Awake {
-					a.feedback("请先关闭保持唤醒")
-					return
-				}
-				a.configure(func(v *settings) { v.HideAwake = !v.HideAwake })
-			})
-		})
-		note("保持唤醒期间仅接电合盖时阻止睡眠。使用电池时沿用系统合盖策略。")
-		line("单次操作", func() { option("关闭屏幕", "关闭屏幕", false, func() { a.dispatch("熄屏") }) })
 	case "电池":
 		note(batteryInfo(r))
 		adapter := charger(r.Firmware, c.WeakWatts)
@@ -368,7 +427,7 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 			})
 			line("提示音文件", func() {
 				option("选择 WAV", "选择 WAV", false, func() {
-					paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: "选择 PCM WAV 提示音", Filters: []mygo.FileFilter{{Name: "PCM WAV", Extensions: []string{"wav"}}}})
+					paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: p.tr("选择 PCM WAV 提示音"), Filters: []mygo.FileFilter{{Name: "PCM WAV", Extensions: []string{"wav"}}}})
 					if err != nil {
 						a.feedback(err.Error())
 						return
@@ -379,7 +438,7 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 				})
 				option("默认提示音", "恢复默认", false, func() { a.configure(func(v *settings) { v.SoundFile = "" }) })
 				if c.SoundFile != "" {
-					note(filepath.Base(c.SoundFile))
+					ui.Text(filepath.Base(c.SoundFile)).Style(s.Shrink(1), s.NoWrap(true), s.FontSize(12), s.TextColor(p.dim))
 				}
 			})
 		}
@@ -418,7 +477,7 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 		})
 		line("上限", func() {
 			for src, name := range []string{"电池", "接电"} {
-				ui.Text(name)
+				ui.Text(p.tr(name))
 				step(name+"上限", c.Caps[src], 5, 100, 5, "%", func(n int) { a.policy(func(v *settings) { v.Caps[src] = n }) })
 			}
 		})
@@ -433,60 +492,50 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 			note("自动回归感光曲线")
 		})
 		rule()
+		if c.HideRate {
+			break
+		}
 		if len(r.Display.Rates) > 1 {
 			line("刷新率", func() {
-				if !c.HideRate {
-					option("自动刷新率", "自动", c.AutoRate, func() { a.dispatch("自动刷新率") })
-					toggle("保持", c.HoldRate, func(v *settings) *bool { return &v.HoldRate })
-					option("轮换", "轮换", false, func() { a.dispatch("轮换") })
-				}
-				option("隐藏刷新率", "隐藏入口", c.HideRate, func() {
-					a.configure(func(v *settings) {
-						v.HideRate = !v.HideRate
-						if v.HideRate {
-							v.HoldRate = false
-							v.AutoRate = false
-						}
-					})
-				})
-				ui.Text(fmt.Sprintf("%d Hz", r.Display.Hz))
+				option("自动刷新率", "自动", c.AutoRate, func() { a.dispatch("自动刷新率") })
+				toggle("保持", c.HoldRate, func(v *settings) *bool { return &v.HoldRate })
+				option("轮换", "轮换", false, func() { a.dispatch("轮换") })
+				ui.Text(p.tr(fmt.Sprintf("%d Hz", r.Display.Hz)))
 			})
-			if !c.HideRate {
-				for src, name := range []string{"电池档", "接电档", "按键轮换"} {
-					line(name, func() {
-						for _, hz := range r.Display.Rates {
-							on := slices.Contains(c.cycleRates(r.Display.Rates), hz)
-							if src < 2 {
-								on = closest(r.Display.Rates, c.Rates[src]) == hz
-							}
-							label := fmt.Sprintf("%d Hz", hz)
-							option(name+label, label, on, func() {
-								a.policy(func(v *settings) {
-									if src < 2 {
-										v.Rates[src] = hz
-										return
-									}
-									set := slices.Clone(v.cycleRates(r.Display.Rates))
-									if on {
-										set = slices.DeleteFunc(set, func(n int) bool { return n == hz })
-									} else {
-										set = append(set, hz)
-									}
-									v.Cycle = [16]int{}
-									if len(set) >= 2 {
-										copy(v.Cycle[:], set)
-									}
-								})
-							})
+			for src, name := range []string{"电池档", "接电档", "按键轮换"} {
+				line(name, func() {
+					for _, hz := range r.Display.Rates {
+						on := slices.Contains(c.cycleRates(r.Display.Rates), hz)
+						if src < 2 {
+							on = closest(r.Display.Rates, c.Rates[src]) == hz
 						}
-					})
-				}
+						label := fmt.Sprintf("%d Hz", hz)
+						option(name+label, label, on, func() {
+							a.policy(func(v *settings) {
+								if src < 2 {
+									v.Rates[src] = hz
+									return
+								}
+								set := slices.Clone(v.cycleRates(r.Display.Rates))
+								if on {
+									set = slices.DeleteFunc(set, func(n int) bool { return n == hz })
+								} else {
+									set = append(set, hz)
+								}
+								v.Cycle = [16]int{}
+								if len(set) >= 2 {
+									copy(v.Cycle[:], set)
+								}
+							})
+						})
+					}
+				})
 			}
 		} else {
 			note("未找到支持多档刷新率的独立内屏")
 		}
 	}
-	if sim && slices.Contains([]string{"电源", "电池", "屏幕"}, page) {
+	if sim && slices.Contains([]string{"性能", "电池", "屏幕"}, page) {
 		line("模拟操作", func() {
 			option("插拔电源", "插拔电源", false, func() { a.demoEvent("power") })
 			if page == "电池" {

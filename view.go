@@ -11,11 +11,14 @@ import (
 
 const width, height = 588, 404
 
-type palette struct{ card, cell, hover, border, text, dim s.Color }
+type palette struct {
+	language
+	card, cell, hover, border, text, dim s.Color
+}
 
 var (
-	dark    = palette{s.Hex("#1c1c1e"), s.Hex("#2a2a2d"), s.Hex("#343438"), s.Hex("#46464a"), s.Hex("#eeeeee"), s.Hex("#aaaab0")}
-	bright  = palette{s.Hex("#f3f3f5"), s.Hex("#e8e8ec"), s.Hex("#dedee3"), s.Hex("#c8c8cd"), s.Hex("#1a1a1a"), s.Hex("#606066")}
+	dark    = palette{chinese, s.Hex("#1c1c1e"), s.Hex("#2a2a2d"), s.Hex("#343438"), s.Hex("#46464a"), s.Hex("#eeeeee"), s.Hex("#aaaab0")}
+	bright  = palette{chinese, s.Hex("#f3f3f5"), s.Hex("#e8e8ec"), s.Hex("#dedee3"), s.Hex("#c8c8cd"), s.Hex("#1a1a1a"), s.Hex("#606066")}
 	blue    = s.Hex("#5aaaff")
 	green   = s.Hex("#34c759")
 	accents = map[string]s.Color{"节能": green, "静音": s.Hex("#7da0b9"), "均衡": s.Hex("#26c6da"), "智能": blue, "高性能": s.Hex("#ff9500"), "全速": s.Hex("#ff5252")}
@@ -26,14 +29,14 @@ func row() ui.Element {
 }
 
 func (p palette) button(label string, fn func()) ui.Element {
-	return ui.ButtonBase().Label(label).OnClick(fn).Style(
+	return ui.ButtonBase().Label(p.tr(label)).OnClick(fn).Style(
 		s.Radius(11), s.Cursor(s.CursorPointer), s.TextColor(p.text),
 		s.BorderWidth(1), s.BorderColor(s.Transparent),
 		s.Hover(s.Background(p.hover)), s.FocusVisible(s.BorderColor(blue)))
 }
 
 func (p palette) tool(icon, label string, fn func()) {
-	p.button(label, fn).Tooltip(label).Style(s.Width(28), s.Height(28), s.Radius(7)).Children(func() {
+	p.button(label, fn).Tooltip(p.tr(label)).Style(s.Width(28), s.Height(28), s.Radius(7)).Children(func() {
 		ui.Icon(icons[icon]).Style(s.Width(18), s.Height(18), s.TextColor(p.dim))
 	})
 }
@@ -48,10 +51,7 @@ func (a *panel) view() {
 		}
 	})
 	ui.Dynamic(func() {
-		p := dark
-		if a.light.Get() {
-			p = bright
-		}
+		p := a.palette()
 		r := a.report.Get()
 		source := a.source.Get()
 		detail := a.details.Get()
@@ -64,7 +64,7 @@ func (a *panel) view() {
 					p.tool("返回", "返回快速设置", a.togglePage)
 					heading = "硬件报告"
 				}
-				ui.Text(heading).Style(s.FontSize(18), s.FontWeight(s.Bold))
+				ui.Text(p.tr(heading)).Style(s.FontSize(18), s.FontWeight(s.Bold))
 				tag, tint := "本机只读", blue
 				if a.writable() {
 					tag, tint = "本机控制", green
@@ -75,7 +75,7 @@ func (a *panel) view() {
 				if source != hw.Live {
 					tag, tint = "模拟 · "+source.Label(), s.Hex("#ffad42")
 				}
-				ui.Text(tag).Style(s.Padding(4, 8), s.FontSize(11), s.Radius(7), s.Background(p.card.Mix(tint, 0.16)))
+				ui.Text(p.tr(tag)).Style(s.Padding(4, 8), s.FontSize(11), s.Radius(7), s.Background(p.card.Mix(tint, 0.16)))
 				ui.Spacer()
 				p.tool("监视器", "打开监视器", a.monitor.open)
 				p.tool("设置", "设置", func() {
@@ -103,14 +103,14 @@ func (a *panel) view() {
 				} else {
 					p.button("硬件报告", a.togglePage).Style(s.Height(28), s.Gap(4), s.PaddingX(6)).Children(func() {
 						ui.Icon(icons["报告"]).Style(s.Width(16), s.Height(16), s.TextColor(p.dim))
-						ui.Text("硬件报告").Style(s.TextColor(p.dim))
+						ui.Text(p.tr("硬件报告")).Style(s.TextColor(p.dim))
 					})
 				}
 				p.tool("关闭", "收起到托盘", a.hide)
 			})
 			switch {
 			case r == nil:
-				ui.Text("正在读取设备信息…").Style(s.AlignSelf(s.Center), s.TextColor(p.dim), s.FontSize(16))
+				ui.Text(p.tr("正在读取设备信息…")).Style(s.AlignSelf(s.Center), s.TextColor(p.dim), s.FontSize(16))
 			case detail:
 				reportView(p, r)
 			default:
@@ -120,21 +120,21 @@ func (a *panel) view() {
 				if r != nil {
 					row().Children(func() {
 						msg := a.hint(r)
-						ui.Text(msg).Tooltip(msg).Style(s.NoWrap(true), s.Shrink(1), s.TextColor(p.dim), s.FontSize(12))
+						ui.Text(p.tr(msg)).Tooltip(p.tr(msg)).Style(s.NoWrap(true), s.Shrink(1), s.TextColor(p.dim), s.FontSize(12))
 						ui.Spacer()
 						ui.Text(r.Time.Format("15:04:05")).Style(s.TextColor(p.dim), s.FontSize(12))
 					})
 				}
 				ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(p.border))
 				row().Children(func() {
-					ui.Text("数据源").Style(s.TextColor(p.dim), s.FontSize(12))
+					ui.Text(p.tr("数据源")).Style(s.TextColor(p.dim), s.FontSize(12))
 					for _, sc := range hw.Scenarios {
 						bg, color := p.cell, p.dim
 						if source == sc {
 							bg, color = p.card.Mix(blue, 0.25), p.text
 						}
 						p.button(sc.Label(), func() { a.scan(sc) }).Style(s.Width(0), s.Grow(1), s.Radius(8), s.Height(30), s.Background(bg)).Children(func() {
-							ui.Text(sc.Label()).Style(s.TextColor(color), s.FontSize(12))
+							ui.Text(p.tr(sc.Label())).Style(s.TextColor(color), s.FontSize(12))
 						})
 					}
 				})
@@ -159,7 +159,7 @@ func (a *panel) controls(p palette, r *hw.Report) {
 				}
 				p.button(mode, func() { a.dispatch(mode) }).Style(s.Direction(s.Vertical), s.Height(99), s.Width(0), s.Grow(1), s.Gap(16), s.Background(bg), s.BorderColor(border)).Children(func() {
 					ui.Image(icons[mode]).Style(s.Width(35), s.Height(35), s.Opacity(alpha))
-					ui.Text(mode).Style(s.TextColor(fg), s.FontSize(14))
+					ui.Text(p.tr(mode)).Style(s.TextColor(fg), s.FontSize(14))
 				})
 			}
 		})
@@ -168,10 +168,17 @@ func (a *panel) controls(p palette, r *hw.Report) {
 			if f.LimitState == hw.OK && f.Limit != cfg.Threshold && f.Limit != 100 {
 				charge += " · 上限 " + f.LimitLabel()
 			}
-			ui.Text(charge).Style(s.TextColor(p.dim))
-			ui.Text(r.Battery()).Style(s.TextColor(p.dim), s.FontSize(12))
+			ui.Text(p.tr(charge)).Style(s.TextColor(p.dim))
+			ui.Text(p.tr(r.Battery())).Style(s.TextColor(p.dim), s.FontSize(12))
+			if badge := chargerBadge(r, cfg.WeakWatts); badge != "" {
+				tint := p.dim
+				if badge == "!" {
+					tint = s.Hex("#ed5255")
+				}
+				ui.Text(p.tr(badge)).Tooltip(p.tr(charger(f, cfg.WeakWatts))).Style(s.TextColor(p.card), s.Background(tint), s.Radius(8), s.Padding(1, 5), s.FontSize(11), s.FontWeight(s.Bold))
+			}
 			ui.Spacer()
-			ui.Text("性能模式 · " + f.ModeLabel()).Style(s.TextColor(p.dim))
+			ui.Text(p.tr("性能模式 · " + f.ModeLabel())).Style(s.TextColor(p.dim))
 		})
 		row().Children(func() {
 			a.chargeControl(p, f)
@@ -187,8 +194,8 @@ func (a *panel) controls(p palette, r *hw.Report) {
 				p.button(d.name, func() { a.dispatch(d.kind) }).Style(s.Grow(1), s.Width(0), s.Height(47), s.Background(bg), s.Gap(9)).Children(func() {
 					ui.Image(icons[d.kind]).Style(s.Width(28), s.Height(28))
 					ui.Column().Children(func() {
-						ui.Text(d.name)
-						ui.Text(status).Style(s.FontSize(11), s.TextColor(p.dim))
+						ui.Text(p.tr(d.name))
+						ui.Text(p.tr(status)).Style(s.FontSize(11), s.TextColor(p.dim))
 					})
 				})
 			}
@@ -200,7 +207,7 @@ func (a *panel) controls(p palette, r *hw.Report) {
 					bg = p.cell.Mix(blue, 0.22)
 					fg = p.text
 				}
-				p.button(label, func() { a.dispatch(name) }).Style(s.Height(36), s.Width(0), s.Grow(1), s.Background(bg), s.Radius(9)).Children(func() { ui.Text(label).Style(s.TextColor(fg), s.FontSize(12)) })
+				p.button(label, func() { a.dispatch(name) }).Style(s.Height(36), s.Width(0), s.Grow(1), s.Background(bg), s.Radius(9)).Children(func() { ui.Text(p.tr(label)).Style(s.TextColor(fg), s.FontSize(12)) })
 			}
 			if f.LimitState == hw.OK {
 				label := "出行充电"
@@ -223,7 +230,7 @@ func (a *panel) controls(p palette, r *hw.Report) {
 func (a *panel) chargeControl(p palette, f hw.Firmware) {
 	if f.LimitState != hw.OK {
 		p.button("充电上限", a.togglePage).Style(s.Width(204), s.Height(47), s.Background(p.cell), s.Radius(24)).Children(func() {
-			ui.Text("上限 · " + f.LimitLabel()).Style(s.TextColor(p.dim))
+			ui.Text(p.tr("上限 · " + f.LimitLabel())).Style(s.TextColor(p.dim))
 		})
 		return
 	}
@@ -238,8 +245,8 @@ func (a *panel) chargeControl(p palette, f hw.Firmware) {
 		if n == f.Limit {
 			bg, fg = green, s.Hex("#102b18")
 		}
-		p.button(action, func() { a.dispatch(action) }).Tooltip("充电上限 · "+f.LimitLabel()).Style(s.Width(98), s.Height(47), s.Radius(24), s.Background(bg)).Children(func() {
-			ui.Text(text).Style(s.FontSize(18), s.FontWeight(s.Bold), s.TextColor(fg))
+		p.button(action, func() { a.dispatch(action) }).Tooltip(p.tr("充电上限 · "+f.LimitLabel())).Style(s.Width(98), s.Height(47), s.Radius(24), s.Background(bg)).Children(func() {
+			ui.Text(p.tr(text)).Style(s.FontSize(18), s.FontWeight(s.Bold), s.TextColor(fg))
 		})
 	}
 }
@@ -275,12 +282,12 @@ func reportView(p palette, r *hw.Report) {
 						val = "—"
 					}
 					ui.Row().Style(s.Width(0), s.Grow(1), s.Align(s.Center)).Children(func() {
-						ui.Text(item.key).Style(s.Width(70), s.TextColor(p.dim), s.FontSize(12))
+						ui.Text(p.tr(item.key)).Style(s.Width(86), s.TextColor(p.dim), s.FontSize(12))
 						tip := val
 						if item.key == "系统查询" && len(r.Issues) > 0 {
 							tip = strings.Join(r.Issues, " · ")
 						}
-						ui.Text(val).Style(s.FontSize(12), s.NoWrap(true), s.Shrink(1)).Tooltip(tip)
+						ui.Text(p.tr(val)).Style(s.FontSize(12), s.NoWrap(true), s.Shrink(1)).Tooltip(p.tr(tip))
 					})
 				}
 			})

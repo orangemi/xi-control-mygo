@@ -21,6 +21,7 @@ type touchPref struct {
 	Owned           ownership
 }
 type settings struct {
+	Language language
 	Gestures padSettings
 	Curtain  curtainSettings
 	Meters   meterPreferences
@@ -43,7 +44,7 @@ type settings struct {
 }
 
 func defaults() settings {
-	return settings{Gestures: defaultPadSettings(), Curtain: curtainSettings{MM: 12}, OSD: osdSettings{Position: 7, Opacity: 95, Fade: true}, Meters: defaultMeters(), Bindings: defaultBindings(), automation: newAutomation(), Threshold: 80, HoldMS: 400, DoubleMS: 300, OSDMS: 2800, Theme: "深色"}
+	return settings{Language: chinese, Gestures: defaultPadSettings(), Curtain: curtainSettings{MM: 12}, OSD: osdSettings{Position: 7, Opacity: 95, Fade: true}, Meters: defaultMeters(), Bindings: defaultBindings(), automation: newAutomation(), Threshold: 80, HoldMS: 400, DoubleMS: 300, OSDMS: 2800, Theme: "深色"}
 }
 func (c *settings) touch(kind string) *touchPref {
 	if kind == "touchscreen" {
@@ -73,6 +74,9 @@ func loadSettings() (settings, error) {
 		return c, err
 	}
 	err = json.Unmarshal(data, &c)
+	if c.Language != englishUS {
+		c.Language = chinese
+	}
 	// The first M3 build saved six bindings.
 	if c.Bindings[copilotKey] == "" {
 		c.Bindings[copilotKey] = "无动作"
