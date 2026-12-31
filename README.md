@@ -66,7 +66,20 @@ Click the graph icon in the panel or choose **监视器** from the tray menu. Do
 
 - In [监控 · Monitor](docs/meters.png), enable **第二托盘图标** to keep a reading visible after closing the monitor. Hover for the value and unit. The icon is off by default. The window and icon share the last 60 samples and stop sampling when both close.
 - The default interval is two seconds. Pick 1, 2, 5 or 10 seconds. **热点** shows the highest available temperature. Readings from 85 °C turn red. Missing values appear as dashes and gaps. Windows counters, battery reports and ACPI provide the basic readings. Running LibreHardwareMonitor or OpenHardwareMonitor WMI providers can supply extra sensors.
-- In [按键 · Keys](docs/keys.png), assign 21 built-in actions to three Mi gestures and the Settings, AI and Projection keys. With the panel open, the Settings key always toggles charge protection. In Classic, **试用** tests a binding in memory. Windows shortcuts only show a preview. Physical keys require supported firmware and an elevated live session.
+
+## Input and on-screen hints
+
+| Settings page | What to try |
+| --- | --- |
+| [按键 · Keys](docs/keys.png) | Choose from 22 actions for each of the three Mi gestures and the Settings, AI, Projection and Copilot keys. With the panel open, the Settings key toggles charging protection. By default, Windows handles Copilot. A custom binding registers Win + Shift + F23 if available. |
+| [提示 · On-screen hints](docs/osd-settings.png) | Pick one of nine positions on the display under the pointer, adjust opacity and duration, or disable the fade. Preview the [overlay](docs/osd.png). Toggle Caps Lock, Num Lock, Fn lock and Windows key lock independently. Classic can simulate backlight, microphone, Caps Lock and weak power events. |
+| [触控板 · Touchpad](docs/touchpad.png) | Choose 8, 10, 12, 15 or 20 mm and enable **底部防误触**. This requests a bottom exclusion zone on a supported Precision Touchpad. It defaults to off with 12 mm selected. Highest sensitivity can interfere with rejection. |
+
+Try **试用** in Classic first. System actions display a preview. For **自定义启动**, select **编辑目标**, enter the full path or HTTP(S) URL and enter program arguments separately. Spaces and variables such as `%USERPROFILE%` are supported. The app requests a non-elevated launch for the desktop user and stops if it cannot verify that account. Paths and arguments are saved in plain text. Keep secrets out of them.
+
+Physical shortcuts require an elevated live session and compatible hardware. A firmware microphone event can mute or unmute the default Windows recording device. The [key map](events.go) supports model-specific overrides. For example, set `"KeyCodes": {"miDown":"0x18","miUp":"0x19"}` in the settings file while the app is closed. Each override replaces that slot's aliases. The Keys page lets you copy the last 32 unmapped vendor events from the current session.
+
+**Live touchpad changes affect all users and survive quitting.** Applying a change requests a restart of the touchpad collection. Keep a mouse handy. Switch the feature off before removing the app or its settings to restore the original value. If another tool changed it, that change is preserved.
 
 ## Power and display
 
@@ -132,7 +145,7 @@ go vet -tags=mygo_nowebview ./...
 <details>
 <summary>Run the Windows desktop smoke test</summary>
 
-On an interactive Windows desktop, this test opens the Classic simulator, captures the panel to `build/panel-windows.png`, checks that closing it hides the window, captures seven settings pages, the non-activating overlay and all three monitor layouts, then checks that tray-only sampling stops when the icon is disabled.
+On an interactive Windows desktop, this test opens the Classic simulator, captures the panel to `build/panel-windows.png`, checks that closing it hides the window, captures nine settings pages, the non-activating overlay and all three monitor layouts, then checks that tray-only sampling stops when the icon is disabled.
 
 ```powershell
 go test -c -tags=mygo_nowebview -o build/ui-smoke.exe .

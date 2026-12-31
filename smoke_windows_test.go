@@ -40,6 +40,7 @@ func TestMain(m *testing.M) {
 					return
 				}
 				app.openSettings()
+				app.curtain(true, 12)
 				app.dispatch("高性能")
 				var seen int
 				for _, window := range mygo.Windows() {
@@ -49,8 +50,8 @@ func TestMain(m *testing.M) {
 					name := "settings-windows.png"
 					if window.Title() == title+" · 提示" {
 						name = "osd-windows.png"
-						if window.IsFocused() {
-							failure = fmt.Errorf("overlay took focus")
+						if window.IsFocused() || !window.IgnoresMouseEvents() {
+							failure = fmt.Errorf("overlay took focus or blocked mouse input")
 							return
 						}
 					}
@@ -64,8 +65,9 @@ func TestMain(m *testing.M) {
 						return
 					}
 					if name == "settings-windows.png" {
-						for page, file := range map[string]string{"电源": "power", "电池": "battery", "屏幕": "screen", "曲线": "curve", "监控": "meters", "按键": "keys"} {
+						for page, file := range map[string]string{"电源": "power", "电池": "battery", "屏幕": "screen", "曲线": "curve", "监控": "meters", "按键": "keys", "提示": "osd-settings", "触控板": "touchpad"} {
 							app.page.Set(page)
+
 							data, err := window.CapturePage()
 							if err != nil {
 								failure = err

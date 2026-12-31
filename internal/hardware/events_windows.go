@@ -3,13 +3,14 @@ package hardware
 import (
 	"bufio"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"strconv"
 	"time"
 )
 
-// An ephemeral, process-local WMI subscription. Read only recognized vendor
+// An ephemeral, process-local WMI subscription. Read vendor
 // events, and stop watching when the user switches away from live mode.
 const miScript = `
 $owner = [Diagnostics.Process]::GetProcessById($ownerId)
@@ -21,20 +22,17 @@ try {
         if ($null -eq $evt) { continue }
         try {
             $bytes = $evt.SourceEventArgs.NewEvent.EventDetail
-            if ($bytes.Length -ge 2) {
-                if ($bytes[1] -in 0x13,0x1A) { [Console]::WriteLine('rate') }
-                if ($bytes[1] -eq 0x1B) { [Console]::WriteLine('settings') }
-                if ($bytes[1] -eq 0x23) { [Console]::WriteLine('assistant') }
-                if ($bytes[1] -eq 0x01) { [Console]::WriteLine('projection') }
-                if ($bytes[1] -eq 0x25) { [Console]::WriteLine('down') }
-                if ($bytes[1] -eq 0x26) { [Console]::WriteLine('up') }
+            if ($bytes.Length -ge 3) {
+                [Console]::WriteLine(('{0:X2}{1:X2}' -f $bytes[1],$bytes[2]))
+            } elseif ($bytes.Length -eq 2) {
+                [Console]::WriteLine(('{0:X2}' -f $bytes[1]))
             }
         } finally { Remove-Event -EventIdentifier $evt.EventIdentifier }
     }
 } finally { Unregister-Event -SourceIdentifier MiKey }
 `
 
-func watchOnce(ctx context.Context, emit func(string)) {
+func watchOnce(ctx context.Context, emit func(KeyEvent)) {
 	cmd, err := powershell(ctx, "$ownerId="+strconv.Itoa(os.Getpid())+"\n"+miScript)
 	if err != nil {
 		return
@@ -48,15 +46,23 @@ func watchOnce(ctx context.Context, emit func(string)) {
 	}
 	lines := bufio.NewScanner(out)
 	for lines.Scan() {
-		switch lines.Text() {
-		case "ready", "down", "up", "rate", "settings", "assistant", "projection":
-			emit(lines.Text())
+		if lines.Text() == "ready" {
+			emit(KeyEvent{Status: "ready"})
+			continue
+		}
+		if pair, err := hex.DecodeString(lines.Text()); err == nil {
+			switch len(pair) {
+			case 1:
+				emit(KeyEvent{Code: pair[0], MissingValue: true})
+			case 2:
+				emit(KeyEvent{Code: pair[0], Value: pair[1]})
+			}
 		}
 	}
 	cmd.Wait()
 }
 
-func WatchMi(ctx context.Context, emit func(string)) {
+func WatchMi(ctx context.Context, emit func(KeyEvent)) {
 	if !Elevated() {
 		return
 	}
@@ -65,7 +71,7 @@ func WatchMi(ctx context.Context, emit func(string)) {
 		if ctx.Err() != nil {
 			return
 		}
-		emit("offline")
+		emit(KeyEvent{Status: "offline"})
 		select {
 		case <-ctx.Done():
 			return

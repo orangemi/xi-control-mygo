@@ -148,6 +148,7 @@ func start(initial hw.Scenario) (*mygo.Window, *panel) {
 	app.running = true
 	app.scan(initial)
 	app.monitor.sync()
+	app.syncCopilot()
 	show(false)
 	return win, app
 }

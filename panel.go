@@ -12,16 +12,20 @@ import (
 )
 
 type panel struct {
-	monitor                    *dashboard
-	panelVisible               func() bool
-	lightEpoch                 int
-	sampleCancel               context.CancelFunc
-	sampleFast, displayRequest bool
-	page                       *ui.Signal[string]
-	curveSource                *ui.Signal[int]
-	selected                   *ui.Signal[int]
-	state                      session
-	release                    func()
+	monitor                        *dashboard
+	copilotRegistered, modePending bool
+	editingKey                     *ui.Signal[int]
+	lastKey                        *ui.Signal[string]
+	keyLog                         []string
+	panelVisible                   func() bool
+	lightEpoch                     int
+	sampleCancel                   context.CancelFunc
+	sampleFast, displayRequest     bool
+	page                           *ui.Signal[string]
+	curveSource                    *ui.Signal[int]
+	selected                       *ui.Signal[int]
+	state                          session
+	release                        func()
 
 	reading, locked, sleeping, settingsVisible bool
 	source                                     *ui.Signal[hw.Scenario]
@@ -49,7 +53,7 @@ type panel struct {
 }
 
 func newPanel() *panel {
-	a := &panel{page: ui.NewSignal("常规"), curveSource: ui.NewSignal(1), selected: ui.NewSignal(0),
+	a := &panel{editingKey: ui.NewSignal(-1), lastKey: ui.NewSignal(""), page: ui.NewSignal("常规"), curveSource: ui.NewSignal(1), selected: ui.NewSignal(0),
 		cfg: ui.NewSignal(defaults()), busy: ui.NewSignal(false), watcher: ui.NewSignal("未连接"), live: defaults(),
 		source: ui.NewSignal(hw.Live), report: ui.NewSignal[*hw.Report](nil),
 		details: ui.NewSignal(false), light: ui.NewSignal(false), message: ui.NewSignal(""),
@@ -61,6 +65,7 @@ func newPanel() *panel {
 func (a *panel) stop() {
 	a.monitor.remember()
 	a.running = false
+	a.syncCopilot()
 	a.monitor.stop()
 	_ = a.leaveLive()
 	if a.cancel != nil {
@@ -123,6 +128,10 @@ func (a *panel) read(s hw.Scenario, guard bool) {
 		a.pending = false
 		a.monitor.remember()
 		a.stopWatch()
+		a.modePending = false
+		a.editingKey.Set(-1)
+		a.lastKey.Set("")
+		a.keyLog = nil
 		a.source.Set(s)
 		if s == hw.Live {
 			a.setConfig(a.live)
@@ -201,37 +210,10 @@ func (a *panel) startWatch() {
 	if !a.cfg.Peek().MiDisabled {
 		a.watcher.Set("正在连接")
 	}
-	go hw.WatchMi(ctx, func(event string) {
+	go hw.WatchMi(ctx, func(event hw.KeyEvent) {
 		a.post(func() {
-			if ctx.Err() != nil {
-				return
-			}
-			if a.cfg.Peek().MiDisabled && (event == "up" || event == "down") {
-				a.watcher.Set("已关闭")
-				return
-			}
-			switch event {
-			case "settings":
-				a.trigger(settingsKey)
-			case "assistant":
-				a.trigger(assistantKey)
-			case "projection":
-				a.trigger(projectionKey)
-			case "rate":
-				if !a.cfg.Peek().HideRate {
-					a.dispatch("轮换")
-				}
-			case "ready":
-				if !a.cfg.Peek().MiDisabled {
-					a.watcher.Set("已连接")
-				}
-			case "offline":
-				if !a.cfg.Peek().MiDisabled {
-					a.watcher.Set("未连接，稍后重试")
-				}
-				a.gesture.reset()
-			case "down", "up":
-				a.gesture.input(event == "down", a.cfg.Peek(), a.post, a.trigger)
+			if ctx.Err() == nil {
+				a.hardwareKey(event)
 			}
 		})
 	})
@@ -250,6 +232,7 @@ func (a *panel) setConfig(c settings) {
 	}
 	if a.running {
 		a.monitor.sync()
+		a.syncCopilot()
 	}
 }
 func (a *panel) configure(change func(*settings)) {
@@ -327,7 +310,9 @@ func (a *panel) worker(job func(context.Context, *control) (string, error)) {
 			} else if msg != "" && !alerting {
 				a.feedback(msg)
 			}
-			if a.pending {
+			if a.modePending {
+				a.refreshMode()
+			} else if a.pending {
 				a.pending = false
 				a.read(hw.Live, true)
 			}

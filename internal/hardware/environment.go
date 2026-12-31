@@ -12,6 +12,7 @@ var ErrLidApplied = errors.New("已写入接电合盖策略，未确认生效")
 // Nil readings are unavailable. A real reading of zero is significant for
 // brightness, ambient light, cycle count and battery power.
 type Environment struct {
+	Touchpad                              PadInfo
 	Bright                                *int
 	Lux                                   *float64
 	FullMWh, DesignMWh, Cycles, BatteryMW *int

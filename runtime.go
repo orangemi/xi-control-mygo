@@ -12,6 +12,10 @@ import (
 // The simulator uses the same policy code without access to a Windows writer.
 type simulation struct{}
 
+func (simulation) SetCurtain(_ context.Context, _ hw.Device, _, want hw.CurtainValue) (hw.CurtainValue, error) {
+	return want, nil
+}
+
 func (simulation) SetRate(hw.Display, int) error                 { return nil }
 func (simulation) SetBrightness(context.Context, int, int) error { return nil }
 func (simulation) SetOverlay(bool, hw.Policy, string) error      { return nil }

@@ -19,6 +19,8 @@ type keyInput struct {
 func Shortcut(action string) error {
 	var keys []uint16
 	switch action {
+	case "任务视图":
+		keys = []uint16{0x5b, 0x09}
 	case "投影":
 		keys = []uint16{0x5b, 0x50}
 	case "播放或暂停":
@@ -35,7 +37,7 @@ func Shortcut(action string) error {
 	events := make([]keyInput, 2*len(keys))
 	for i, key := range keys {
 		down := keyInput{kind: 1, vk: key}
-		if key != 0x50 {
+		if key >= 0x5b {
 			down.flags = 1
 		} // extended key
 		events[i] = down

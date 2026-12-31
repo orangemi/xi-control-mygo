@@ -13,6 +13,9 @@ func line(path string) *ui.SVG {
 }
 
 var icons = map[string]*ui.SVG{
+	"麦克风":         line("M14 10A6 6 0 0 1 26 10V20A6 6 0 0 1 14 20ZM8 18V20A12 12 0 0 0 32 20V18M20 32V37M13 37H27"),
+	"键盘":          line("M3 9H37V31H3ZM9 15H10M16 15H17M23 15H24M30 15H31M9 20H10M16 20H17M23 20H24M30 20H31M13 26H27"),
+	"音量":          line("M4 15H11L20 7V33L11 25H4ZM26 14Q32 20 26 26M31 9Q42 20 31 31"),
 	"电池":          glyph(`<rect x="2" y="9" width="33" height="22" rx="5" stroke="#34c759" stroke-width="3" fill="none"/><rect x="6" y="13" width="20" height="14" rx="2" fill="#34c759"/><rect x="37" y="16" width="3" height="8" rx="1" fill="#34c759"/>`),
 	"错误":          glyph(`<circle cx="20" cy="20" r="18" fill="#ff685f"/><path stroke="white" stroke-width="4" stroke-linecap="round" d="M20 10V22M20 29V30"/>`),
 	"节能":          glyph(`<path fill="#96ce50" d="M6 29Q0 10 19 8Q31 6 35 2Q39 38 9 32Z"/><path d="M6 37C11 22 25 22 32 9" stroke="#508738" stroke-width="3" fill="none" stroke-linecap="round"/>`),

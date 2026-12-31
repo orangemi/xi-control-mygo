@@ -69,3 +69,15 @@ func TestMetricProviders(t *testing.T) {
 		t.Fatal("unexpected engine aggregation or sensor mapping", m)
 	}
 }
+
+func TestInputReadOnly(t *testing.T) {
+	if os.Getenv("XI_READ_METERS") == "" {
+		t.Skip("opt-in read-only Windows inputs")
+	}
+	info := padInfo()
+	_, err := Microphone(nil)
+	t.Log("precision pad policy", info.State, "custom bottom", info.Bottom.Exists, "mic readable", err == nil)
+	if info.State == "" {
+		t.Fatal("missing policy status")
+	}
+}

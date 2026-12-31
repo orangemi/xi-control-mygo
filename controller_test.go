@@ -14,6 +14,7 @@ import (
 )
 
 type machine struct {
+	simulation
 	writes   []string
 	reject   error
 	fallback bool
@@ -169,6 +170,8 @@ func TestSettingsFile(t *testing.T) {
 	c := defaults()
 	c.SyncPower = true
 	c.Meters.Tray = true
+	c.OSD.Hidden[1] = true
+	c.KeyCodes[0x42] = "miDown"
 	c.Meters.Sensor = "CPU Package"
 	c.Bindings[miHold] = "监视器"
 	c.Curves[0].train(120, 54)
@@ -186,10 +189,10 @@ func TestSettingsFile(t *testing.T) {
 	if err != nil || !strings.HasPrefix(path, dir) {
 		t.Fatal(path, err)
 	}
-	if err := os.WriteFile(path, []byte(`{"Threshold":60}`), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"Threshold":60,"Bindings":["循环性能","切换限充","快捷面板","切换限充","Copilot","投影"]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := loadSettings(); err != nil || got.Threshold != 60 || got.Meters != defaultMeters() || got.Bindings != defaultBindings() {
+	if got, err := loadSettings(); err != nil || got.Threshold != 60 || got.OSD != defaults().OSD || got.Curtain.MM != 12 || got.Meters != defaultMeters() || got.Bindings != defaultBindings() {
 		t.Fatal("M2 migration", got, err)
 	}
 	if err := os.WriteFile(path, []byte(`{"Target": 25}`), 0600); err != nil {

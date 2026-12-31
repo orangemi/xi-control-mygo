@@ -7,6 +7,7 @@ import (
 	"math"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -17,12 +18,12 @@ import (
 
 func (a *panel) tabs(p palette) {
 	row().Children(func() {
-		for _, tab := range []string{"常规", "电源", "电池", "屏幕", "曲线", "监控", "按键"} {
+		for _, tab := range []string{"常规", "电源", "电池", "屏幕", "曲线", "触控板", "监控", "按键", "提示"} {
 			bg, fg := p.cell, p.dim
 			if a.page.Get() == tab {
 				bg, fg = p.card.Mix(blue, .23), p.text
 			}
-			p.button(tab, func() { a.page.Set(tab) }).Style(s.Height(34), s.Grow(1), s.Width(0), s.Background(bg), s.Radius(9)).Children(func() { ui.Text(tab).Style(s.TextColor(fg)) })
+			p.button(tab, func() { a.editingKey.Set(-1); a.page.Set(tab) }).Style(s.Height(34), s.PaddingX(2), s.Grow(1), s.Width(0), s.Background(bg), s.Radius(9)).Children(func() { ui.Text(tab).Style(s.TextColor(fg)) })
 		}
 	})
 }
@@ -96,23 +97,138 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 			}
 		})
 		note("最多保留最近 60 个采样点。缺失的指标显示为短横线，温度达到 85 °C 时标红。")
+	case "触控板":
+		guard := c.Curtain
+		info := r.Touchpad
+		if i, st := r.PhysicalIndex("touchpad"); st != hw.OK || info.State != hw.OK || r.Devices[i].Problem != 0 {
+			note("无法调整防误触 · " + r.DeviceStatus("touchpad") + " · " + info.State.String())
+			break
+		}
+		line("底部防误触", func() {
+			option("底部防误触", "启用", guard.Active, func() { a.curtain(!guard.Active, guard.MM) })
+			ui.Text("  " + fmt.Sprintf("%d mm", guard.MM)).Style(s.TextColor(p.dim))
+		})
+		note("屏蔽从底部区域开始的触摸。保留从上方移入的拖动和触控板实体按压。")
+		rule()
+		line("区域高度", func() {
+			for _, mm := range curtainSizes {
+				label := fmt.Sprintf("%d mm", mm)
+				option("区域"+label, label, guard.MM == mm, func() {
+					if guard.Active {
+						a.curtain(true, mm)
+					} else {
+						a.configure(func(v *settings) { v.Curtain.MM = mm })
+					}
+				})
+			}
+		})
+		row().Style(s.Justify(s.Center)).Children(func() {
+			ui.Column().Style(s.Width(300), s.Height(163), s.Background(p.cell), s.BorderWidth(1), s.BorderColor(p.border), s.Radius(14), s.Padding(6)).Children(func() {
+				ui.Spacer()
+				label := "预览 · 未启用"
+				bg := p.cell.Mix(p.text, .09)
+				if guard.Active {
+					label = "防误触区域"
+					bg = p.cell.Mix(blue, .38)
+				}
+				row().Style(s.Height(float32(guard.MM)*3), s.Radius(8), s.Background(bg), s.Justify(s.Center)).Children(func() {
+					ui.Text(fmt.Sprintf("%s  ·  %d mm", label, guard.MM)).Style(s.FontSize(12))
+				})
+			})
+		})
+		rule()
+		current := "系统默认"
+		if info.Bottom.Exists {
+			current = fmt.Sprintf("%.2f mm", float64(info.Bottom.Value)/100)
+		}
+		note("当前底部区域 · " + current + "    关闭防误触时恢复原值，保留其他工具的修改。")
+		if info.HighestSensitivity {
+			note("触控板处于最高灵敏度，防误触可能无效。可在 Windows 设置中调低灵敏度。")
+		}
+		if guard.Active && info.Bottom != guard.Last {
+			note("检测到外部修改。关闭防误触后可重新启用。")
+		}
+		note("本机启用或调整会改变全机设置，并短暂重启触控板。退出应用后仍生效。")
+	case "提示":
+		line("显示位置", func() {
+			ui.Column().Style(s.Gap(5)).Children(func() {
+				for j := 0; j < 3; j++ {
+					row().Children(func() {
+						for i := j * 3; i < j*3+3; i++ {
+							label := []string{"左上", "上方", "右上", "左侧", "居中", "右侧", "左下", "下方", "右下"}[i]
+							option("位置"+label, label, c.OSD.Position == i, func() { a.configure(func(v *settings) { v.OSD.Position = i }) })
+						}
+					})
+				}
+			})
+			ui.Spacer()
+			option("示例浮层", "预览提示", false, func() { a.feedback("性能模式 · 智能") })
+		})
+		note("提示显示在鼠标所在屏幕，不抢焦点。位置和透明度在下次提示时生效。")
+		rule()
+		line("显示时长", func() {
+			for _, ms := range []int{1000, 1500, 2000, 2800, 4000, 6000} {
+				label := fmt.Sprintf("%g 秒", float64(ms)/1000)
+				option("时长"+label, label, c.OSDMS == ms, func() { a.configure(func(v *settings) { v.OSDMS = ms }) })
+			}
+		})
+		line("不透明度", func() {
+			for _, v := range []int{50, 65, 80, 95, 100} {
+				label := fmt.Sprintf("%d%%", v)
+				option("不透明度"+label, label, c.OSD.Opacity == v, func() { a.configure(func(c *settings) { c.OSD.Opacity = v }) })
+			}
+			option("淡出", "淡出", c.OSD.Fade, func() { a.configure(func(v *settings) { v.OSD.Fade = !v.OSD.Fade }) })
+		})
+		rule()
+		line("锁定键提示", func() {
+			for i, name := range lockNames {
+				option("提示"+name, name, !c.OSD.Hidden[i], func() { a.configure(func(v *settings) { v.OSD.Hidden[i] = !v.OSD.Hidden[i] }) })
+			}
+		})
+		if sim {
+			line("模拟事件", func() {
+				for _, event := range []struct {
+					name        string
+					code, value byte
+				}{{"背光", 5, 5}, {"麦克风", 0x21, 0}, {"Caps Lock", 9, 1}, {"弱供电", 12, 1}} {
+					option("模拟"+event.name, event.name, false, func() { a.hardwareKey(hw.KeyEvent{Code: event.code, Value: event.value}) })
+				}
+			})
+		}
+		note("锁定键和背光提示需要厂商提供相应的硬件事件。")
 	case "按键":
+
 		note("使用下拉菜单分配动作。Mi 键的双击与长按时间可以在常规页调整。")
 		for i, title := range keyNames {
-			if i == 3 {
+			if i == settingsKey {
 				rule()
 			}
 			line(title, func() {
 				choose(title, c.Bindings[i], actions, func(action string) { a.configure(func(v *settings) { v.Bindings[i] = action }) })
+				if c.Bindings[i] == "自定义启动" {
+					option("编辑"+title, "编辑目标", false, func() { a.editingKey.Set(i) })
+				}
 				if sim {
 					option("模拟"+title, "试用", false, func() { a.trigger(i) })
 				}
 			})
 		}
 		line("恢复默认", func() {
-			option("重置按键", "重置按键", false, func() { a.configure(func(v *settings) { v.Bindings = defaultBindings() }) })
+			option("重置按键", "重置按键", false, func() {
+				a.configure(func(v *settings) { v.Bindings = defaultBindings(); v.Launch = [keyCount]hw.LaunchTarget{} })
+			})
 		})
-		note("快捷面板打开时，设置键固定切换限充。模拟试用不会调用 Windows 系统快捷键。")
+		note("面板打开时设置键切换限充。Copilot 选无动作时交给系统。模拟试用不会启动程序。")
+		if a.lastKey.Get() != "" {
+			row().Children(func() {
+				note(a.lastKey.Get())
+				option("复制事件", "复制事件", false, func() {
+					if a.copyText != nil {
+						a.copyText(strings.Join(a.keyLog, "\r\n"))
+					}
+				})
+			})
+		}
 	case "电源":
 		line("启动与插拔", func() {
 			for _, mode := range []string{"不更改", "恢复上次", "固定当前", "按供电"} {
@@ -348,7 +464,7 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 			note("未找到支持多档刷新率的独立内屏")
 		}
 	}
-	if sim && page != "按键" && page != "监控" {
+	if sim && slices.Contains([]string{"电源", "电池", "屏幕"}, page) {
 		line("模拟操作", func() {
 			option("插拔电源", "插拔电源", false, func() { a.demoEvent("power") })
 			if page == "电池" {
@@ -360,7 +476,9 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 			}
 		})
 	}
-	note(labelOr(a.message.Get(), "高亮表示已选中，修改后自动保存。模拟设置仅本次有效。"))
+	ui.Dynamic(func() {
+		note(labelOr(a.message.Get(), "高亮表示已选中，修改后自动保存。模拟设置仅本次有效。"))
+	})
 }
 
 func labelOr(value, fallback string) string {

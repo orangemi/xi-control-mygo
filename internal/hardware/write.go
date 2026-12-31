@@ -93,6 +93,7 @@ func verify(before Firmware, r reply, mode string, limit int) (Firmware, error) 
 }
 
 type Controller interface {
+	SetCurtain(context.Context, Device, CurtainValue, CurtainValue) (CurtainValue, error)
 	Firmware(context.Context, Firmware, string, int) (Firmware, error)
 	Toggle(context.Context, Device, bool, bool) (Device, error)
 }
