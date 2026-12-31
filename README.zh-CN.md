@@ -146,7 +146,9 @@ Get-Content .\machine.json -Raw -Encoding UTF8 | ConvertFrom-Json | Select-Objec
 
 应用不在后台检查新版本，也不推送版本通知。
 
-只有推送标签或手动运行才会触发此工作流。发布前，GitHub Actions 会在 Windows 上运行 `go vet` 和 Go 测试，构建 EXE，并验证它能导出 Classic 模拟报告。每次发布请使用新标签。
+每个 PR 都会运行 [Windows x64 测试和 Linux 竞态检测](.github/workflows/verify.yml)，不会发布版本。
+
+推送标签或手动运行[发布工作流](.github/workflows/build-release.yml)时，GitHub Actions 会在 Windows 上运行 `go vet` 和 Go 测试，构建 EXE，用五种模拟源及运行器本机只读报告验证成品。每次发布请使用新标签。发布前请核对[实机验收清单](docs/RELEASE.md)。
 
 - **推送标签**　任意标签都会触发发布。例如先执行 `git tag v0.1.0`，再执行 `git push origin v0.1.0`。
 - **手动发布**　打开 **Actions → Windows build and release → Run workflow**，选择分支。输入 `0.1.0` 或 `v0.1.0`，即可在选定的提交上创建 `v0.1.0`。默认的 `auto` 使用 `git describe` 生成标签，例如 `v0.1.0-3-gabcdef12`。没有匹配标签时使用提交哈希短码。若标签已存在，请指定新版本。
@@ -165,7 +167,7 @@ go vet -tags=mygo_nowebview ./...
 <details>
 <summary>运行 Windows 桌面窗口测试</summary>
 
-在有图形界面的 Windows 会话中运行。测试会打开 Classic 模拟面板，将面板截图保存至 `build/panel-windows.png`，确认关闭后窗口已收起，再记录九个设置页、无焦点提示浮层和三种监视器布局的截图。最后检查关闭监视器后仅托盘采样，以及关闭图标后采样停止。
+在有图形界面的 Windows 会话中运行。测试先验证 Classic 静默启动，再打开模拟面板，将面板截图保存至 `build/panel-windows.png`，确认关闭后窗口已收起，验证快捷方式打开设置，再记录中英文各 11 个设置页、无焦点提示浮层和三种监视器布局的截图。最后检查关闭监视器后仅托盘采样，以及关闭图标后采样停止。
 
 ```powershell
 go test -c -tags=mygo_nowebview -o build/ui-smoke.exe .

@@ -20,7 +20,12 @@ func TestMain(m *testing.M) {
 	}
 	var failure error
 	mygo.App.WhenReady(func() {
-		w, app := startWindow(hw.Classic, false, false)
+		w, app := startWindow(hw.Classic, true, false)
+		app.forward([]string{"--startup"}, func(bool) { failure = fmt.Errorf("second background start opened panel") })
+		if w.IsVisible() || app.settingsVisible {
+			failure = fmt.Errorf("quiet launch opened a window")
+		}
+		app.showPanel()
 		app.configure(func(c *settings) { c.Language = chinese })
 		time.AfterFunc(time.Second, func() {
 			mygo.RunOnMain(func() {
@@ -34,13 +39,20 @@ func TestMain(m *testing.M) {
 					failure = err
 					return
 				}
-				failure = os.WriteFile(path, data, 0600)
+				if err = os.WriteFile(path, data, 0600); err != nil {
+					failure = err
+					return
+				}
 				w.Close()
 				if w.IsVisible() || w.IsDestroyed() {
 					failure = fmt.Errorf("closing panel did not minimize to tray")
 					return
 				}
-				app.openSettings()
+				app.forward([]string{"--settings"}, func(bool) { failure = fmt.Errorf("shortcut opened panel") })
+				if !app.settingsVisible || w.IsVisible() {
+					failure = fmt.Errorf("shortcut did not focus settings")
+					return
+				}
 				app.curtain(true, 12)
 				app.dispatch("高性能")
 				var seen int

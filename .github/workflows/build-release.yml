@@ -77,13 +77,10 @@ jobs:
             -ldflags="-s -w -H=windowsgui -X main.version=${version:-$TAG}" \
             -o build/xi-control-mygo.exe .
 
-      - name: Check the EXE with simulated hardware
-        shell: pwsh
-        run: |
-          $app = Start-Process .\build\xi-control-mygo.exe -ArgumentList '--source classic --report build/report.json' -PassThru -Wait
-          if ($app.ExitCode -ne 0) { throw "Report export failed with exit code $($app.ExitCode)" }
-          $report = Get-Content build/report.json -Raw | ConvertFrom-Json
-          if ($report.Source -ne 'classic') { throw "Expected the Classic simulator report" }
+      - name: Check the single-file EXE before publishing
+        env:
+          XI_CHECK_EXE: build/xi-control-mygo.exe
+        run: go test -count=1 -tags=mygo_nowebview -run '^TestReleaseBinary$' -v .
 
       - uses: actions/upload-artifact@v7
         with:
