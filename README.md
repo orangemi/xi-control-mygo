@@ -144,7 +144,9 @@ Check `ModeState` and `LimitState` separately. A successful mode query can coexi
 
 ## Windows builds and releases
 
-Only a tag push or a manual run starts this workflow. Before publishing, GitHub Actions runs `go vet` and the Go tests on Windows, builds the EXE and verifies that it can export a Classic simulator report. Use a new tag for each version.
+Pull requests run Windows x64 tests and Linux race detection in [Verify Windows app](.github/workflows/verify.yml). This workflow never publishes a build.
+
+A tag push or a manual run of [Windows build and release](.github/workflows/build-release.yml) runs `go vet` and the Go tests on Windows. It checks the built EXE with five simulated sources and a read-only probe of the runner before publishing. Use a new tag for each version. See the [release checklist (Chinese)](docs/RELEASE.md) for desktop and hardware checks.
 
 - **Tag push** — Push any tag, for example `git tag v0.1.0` followed by `git push origin v0.1.0`.
 - **Manual release** — Open **Actions → Windows build and release → Run workflow** and select a branch. Enter `0.1.0` or `v0.1.0` to create `v0.1.0` at the selected commit. The default `auto` uses `git describe` (for example, `v0.1.0-3-gabcdef12`) or the short commit hash when there is no matching tag. If the tag already exists, enter a new version.
@@ -163,7 +165,7 @@ go vet -tags=mygo_nowebview ./...
 <details>
 <summary>Run the Windows desktop smoke test</summary>
 
-On an interactive Windows desktop, this test opens the Classic simulator, captures the panel to `build/panel-windows.png`, checks that closing it hides the window, captures nine settings pages, the non-activating overlay and all three monitor layouts, then checks that tray-only sampling stops when the icon is disabled.
+On an interactive Windows desktop, this test checks a quiet start in the Classic simulator, opens the panel, captures the panel to `build/panel-windows.png`, checks that closing it hides the window, checks the shortcut route, captures all 11 settings pages in both languages, the non-activating overlay and all three monitor layouts, then checks that tray-only sampling stops when the icon is disabled.
 
 ```powershell
 go test -c -tags=mygo_nowebview -o build/ui-smoke.exe .
