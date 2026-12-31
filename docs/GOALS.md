@@ -1,6 +1,6 @@
 # Xi Control MyGo 项目目标与需求评审
 
-**状态**　[M3 输入与监控开发中](#m3)，M2 硬件写入待真机验收 · 2026-12-31 · [运行和验证说明](../README.zh-CN.md)
+**状态**　[M4 系统集成开发中](#m4)，M1–M3 硬件写入待真机验收 · 2026-12-31 · [运行和验证说明](../README.zh-CN.md)
 
 **对标版本**　[Oksion/XiControl v0.21.0](https://github.com/Oksion/XiControl/releases/tag/v0.21.0)（2026-12-04，[db8168b](https://github.com/Oksion/XiControl/commit/db8168b3a54411b53c2bc507e98f599eb75fcc6b)）
 
@@ -86,6 +86,15 @@ Windows 11 上使用 TM2424（BIOS XMAPT4B0P0A0A）进行只读核对，另用 C
 **手势验收**　先用 Classic 试用。实机记录初始振感和按压力度，每次只改一项，回读并重启核对，验收后恢复原档位。轻按和拖动应保留左击行为，持续重按只执行一次。重按映射为鼠标动作时检查最多 130 毫秒的左击等待，选择“无动作”后确认立即解除。若设备读取失败，可用“仅停止监听”清除映射。
 
 **触控板写入验收**　先记录 [Windows 精确式触控板策略](https://learn.microsoft.com/en-us/windows-hardware/design/component-guidelines/touchpad-tuning-guidelines) 中的 `SuperCurtainBottom` 是否存在及其值。确认只有一个物理触控板，备好外接鼠标。以管理员身份启用 12 mm 并检查回读值 1200。应用只对重新核实的 HID 集合请求[设备属性更改](https://learn.microsoft.com/en-us/windows/win32/api/setupapi/ns-setupapi-sp_propchange_params)。关闭功能后核对原值和触控板可用性。
+
+<a id="m4"></a>
+### M4 系统集成验收记录
+
+| 范围 | 已验证 | 仍待验收 |
+| --- | --- | --- |
+| L1 | [常规页](settings.png)的登录启动和开始菜单默认关闭。Windows 以真实用户解析配置目录，在临时目录创建、修复和移除快捷方式，核对普通权限任务定义、同名项保护和第二实例路由 | 实际注册与移除登录任务、登录和会话重连、管理员保护账户、首次托盘提示 |
+| L2 | 便携标记、保留用户原件、已有配置、不可写回退、日志轮转和模拟隔离测试通过。[关于页](about.png)显示版本与设备信息，本机模式可复制配置和日志路径 | 在移动存储、多用户及不同文件系统下复测。项目自身许可证仍待确定 |
+| L5 | 关于页仅提供手动打开发布页的入口，应用无自动版本检查或通知 | WinGet 社区清单和升级测试待后续实施 |
 
 <a id="features"></a>
 ## 3. 功能与验收

@@ -17,8 +17,8 @@ import (
 )
 
 func (a *panel) tabs(p palette) {
-	ui.Column().Style(s.Width(120), s.Gap(7)).Children(func() {
-		for _, tab := range []string{"常规", "功能", "电池", "屏幕", "曲线", "触控板", "性能", "按键", "提示", "监控"} {
+	ui.Column().Style(s.Width(120), s.Gap(4)).Children(func() {
+		for _, tab := range []string{"常规", "功能", "电池", "屏幕", "曲线", "触控板", "性能", "按键", "提示", "监控", "关于"} {
 			if tab == "触控板" && a.cfg.Get().Pad.Hidden {
 				continue
 			}
@@ -64,6 +64,8 @@ func (a *panel) more(p palette, page string, r *hw.Report, c settings, line func
 	}
 	sim := a.source.Get() != hw.Live
 	switch page {
+	case "关于":
+		a.about(p, r, line, option, note, rule)
 	case "监控":
 		line("监视器", func() {
 			option("打开监视器", "打开监视器", false, a.monitor.open)

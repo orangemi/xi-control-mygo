@@ -20,7 +20,7 @@ func TestMain(m *testing.M) {
 	}
 	var failure error
 	mygo.App.WhenReady(func() {
-		w, app := start(hw.Classic)
+		w, app := startWindow(hw.Classic, false, false)
 		app.configure(func(c *settings) { c.Language = chinese })
 		time.AfterFunc(time.Second, func() {
 			mygo.RunOnMain(func() {
@@ -80,7 +80,7 @@ func TestMain(m *testing.M) {
 					if name == "settings-windows.png" {
 						for _, lang := range []language{englishUS, chinese} {
 							app.configure(func(c *settings) { c.Language = lang })
-							for page, file := range map[string]string{"常规": "settings", "功能": "features", "性能": "power", "电池": "battery", "屏幕": "screen", "曲线": "curve", "监控": "meters", "按键": "keys", "提示": "osd-settings", "触控板": "touchpad", "滑动": "edges", "按压": "pressure"} {
+							for page, file := range map[string]string{"关于": "about", "常规": "settings", "功能": "features", "性能": "power", "电池": "battery", "屏幕": "screen", "曲线": "curve", "监控": "meters", "按键": "keys", "提示": "osd-settings", "触控板": "touchpad", "滑动": "edges", "按压": "pressure"} {
 								if page == "滑动" || page == "按压" {
 									app.page.Set("触控板")
 									app.configure(func(c *settings) { c.Gestures.Edges = true })

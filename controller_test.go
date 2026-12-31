@@ -164,9 +164,7 @@ func TestKeepOffAndExternalChanges(t *testing.T) {
 }
 func TestSettingsFile(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", dir)
-	t.Setenv("AppData", dir)
-	t.Setenv("HOME", dir)
+	store := selectProfile(dir, "")
 	c := defaults()
 	c.SyncPower = true
 	c.Meters.Tray = true
@@ -178,27 +176,27 @@ func TestSettingsFile(t *testing.T) {
 	c.Rates[1] = 90
 	for _, v := range []int{70, 60} {
 		c.Threshold = v
-		if err := saveSettings(c); err != nil {
+		if err := store.save(c); err != nil {
 			t.Fatal(err)
 		}
-		if got, err := loadSettings(); err != nil || got != c {
+		if got, err := store.load(); err != nil || got != c {
 			t.Fatal(err, got)
 		}
 	}
-	path, err := configPath()
-	if err != nil || !strings.HasPrefix(path, dir) {
-		t.Fatal(path, err)
+	path := store.Path
+	if !strings.HasPrefix(path, dir) {
+		t.Fatal(path)
 	}
 	if err := os.WriteFile(path, []byte(`{"Threshold":60,"Bindings":["循环性能","切换限充","快捷面板","切换限充","Copilot","投影"]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := loadSettings(); err != nil || got.Threshold != 60 || got.OSD != defaults().OSD || got.Curtain.MM != 12 || got.Meters != defaultMeters() || got.Bindings != defaultBindings() {
+	if got, err := store.load(); err != nil || got.Threshold != 60 || got.OSD != defaults().OSD || got.Curtain.MM != 12 || got.Meters != defaultMeters() || got.Bindings != defaultBindings() {
 		t.Fatal("M2 migration", got, err)
 	}
 	if err := os.WriteFile(path, []byte(`{"Target": 25}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loadSettings(); err == nil {
+	if _, err := store.load(); err == nil {
 		t.Fatal("accepted invalid intent")
 	}
 }

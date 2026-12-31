@@ -95,27 +95,11 @@ func (a *panel) desktop(tray *mygo.Tray, show func(bool)) {
 		a.systemDark = mygo.Theme.IsDark()
 		a.setConfig(a.cfg.Peek())
 	})
-	mygo.App.OnSecondInstance(func(args []string, _ string) {
-		// A new simulator launch may take the running app out of live mode.
-		// Never let a forwarded command line enable hardware control.
-		flags := flag.NewFlagSet(title, flag.ContinueOnError)
-		source := flags.String("source", "", "")
-		if flags.Parse(args) == nil {
-			sc := hw.Scenario(*source)
-			if sc != hw.Live && slices.Contains(hw.Scenarios, sc) {
-				if a.busy.Peek() {
-					a.feedback("操作进行中，请稍后切换模拟设备")
-					return
-				}
-				a.scan(sc)
-			}
-		}
-		show(false)
-	})
+	mygo.App.OnSecondInstance(func(args []string, _ string) { a.forward(args, show) })
 	stopOSD := a.overlay()
 	stopPower := a.powerEvents()
 	mygo.App.OnBeforeQuit(func(e *mygo.QuitEvent) {
-		if a.busy.Peek() {
+		if a.busy.Peek() || a.system.working.Peek() {
 			e.PreventDefault()
 			a.feedback("操作进行中，请稍后退出")
 			return
@@ -204,4 +188,29 @@ func (a *panel) powerEvents() func() {
 			timer.Stop()
 		}
 	}
+}
+
+// Only explicit simulator launches may switch the active data source.
+// A forwarded --source live never enables controls or changes privileges.
+func (a *panel) forward(args []string, show func(bool)) {
+	flags := flag.NewFlagSet(title, flag.ContinueOnError)
+	source := flags.String("source", "", "")
+	quiet := flags.Bool("startup", false, "")
+	settings := flags.Bool("settings", false, "")
+	if flags.Parse(args) != nil || *quiet {
+		return
+	}
+	sc := hw.Scenario(*source)
+	if sc != hw.Live && slices.Contains(hw.Scenarios, sc) {
+		if a.busy.Peek() || a.system.working.Peek() {
+			a.feedback("操作进行中，请稍后切换模拟设备")
+			return
+		}
+		a.scan(sc)
+		if !*settings {
+			show(false)
+			return
+		}
+	}
+	a.openSettings()
 }

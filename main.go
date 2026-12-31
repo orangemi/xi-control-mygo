@@ -25,6 +25,8 @@ var version = "0.3.0-dev" // Set at build time with -X main.version.
 
 func main() {
 	source := flag.String("source", "live", "live, classic, echo, missing, rejected, timeout")
+	startup := flag.Bool("startup", false, "start quietly in the system tray")
+	settingsOnly := flag.Bool("settings", false, "open Settings")
 	output := flag.String("report", "", "write a read-only JSON snapshot and exit (new file, or - for stdout)")
 	flag.Parse()
 	scenario := hw.Scenario(*source)
@@ -41,7 +43,7 @@ func main() {
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
-	mygo.App.WhenReady(func() { start(scenario) })
+	mygo.App.WhenReady(func() { startWindow(scenario, *startup, *settingsOnly) })
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
 	}
@@ -90,12 +92,11 @@ func modeIcon(mode string, darkTaskbar bool) []byte {
 	return data.Bytes()
 }
 
-func start(initial hw.Scenario) (*mygo.Window, *panel) {
+func startWindow(initial hw.Scenario, quiet, settingsOnly bool) (*mygo.Window, *panel) {
 	app := newPanel()
 	app.admin = hw.Elevated()
 	app.systemDark = mygo.Theme.IsDark()
-	app.live, app.configErr = loadSettings()
-	app.setConfig(app.live)
+
 	tray, err := mygo.NewTray(mygo.TrayOptions{Icon: trayIcon(), ToolTip: title + " · " + version})
 	if err != nil {
 		log.Fatal(err)
@@ -146,9 +147,16 @@ func start(initial hw.Scenario) (*mygo.Window, *panel) {
 	app.panelVisible = win.IsVisible
 	app.desktop(tray, show)
 	app.running = true
+	if initial == hw.Live {
+		app.enterLive(quiet)
+	}
 	app.scan(initial)
 	app.monitor.sync()
 	app.syncCopilot()
-	show(false)
+	if settingsOnly {
+		app.openSettings()
+	} else if !quiet {
+		show(false)
+	}
 	return win, app
 }
