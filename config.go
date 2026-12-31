@@ -21,14 +21,16 @@ type touchPref struct {
 	Owned           ownership
 }
 type settings struct {
-	Language language
-	Gestures padSettings
-	Curtain  curtainSettings
-	Meters   meterPreferences
-	OSD      osdSettings
-	KeyCodes keyCodes
-	Launch   [keyCount]hw.LaunchTarget
-	Bindings [keyCount]string
+	Language    language
+	Diagnostics bool
+	Welcomed    bool
+	Gestures    padSettings
+	Curtain     curtainSettings
+	Meters      meterPreferences
+	OSD         osdSettings
+	KeyCodes    keyCodes
+	Launch      [keyCount]hw.LaunchTarget
+	Bindings    [keyCount]string
 	automation
 	Threshold int
 	// Zero leaves the existing firmware policy alone until the user chooses one.
@@ -53,20 +55,12 @@ func (c *settings) touch(kind string) *touchPref {
 	return &c.Pad
 }
 
-func configPath() (string, error) {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "XiControlMyGo", "settings.json"), nil
-}
-func loadSettings() (settings, error) {
+func (store profile) load() (settings, error) {
 	c := defaults()
-	path, err := configPath()
-	if err != nil {
-		return c, err
+	if store.Path == "" {
+		return c, os.ErrPermission
 	}
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(store.Path)
 	if errors.Is(err, os.ErrNotExist) {
 		return c, nil
 	}
@@ -89,13 +83,13 @@ func loadSettings() (settings, error) {
 	return c, nil
 }
 
-func saveSettings(c settings) error {
-	path, err := configPath()
-	if err != nil {
-		return err
+func (store profile) save(c settings) error {
+	path := store.Path
+	if path == "" {
+		return os.ErrPermission
 	}
 	dir := filepath.Dir(path)
-	if err = os.MkdirAll(dir, 0700); err != nil {
+	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
 	f, err := os.CreateTemp(dir, "settings-*.tmp")

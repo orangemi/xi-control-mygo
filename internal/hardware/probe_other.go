@@ -44,3 +44,8 @@ func (System) SetCurtain(_ context.Context, _ Device, old, _ CurtainValue) (Curt
 func WatchPad(context.Context, Device, PadOptions, func(PadStep, error)) error { return ErrAccess }
 func ReadForce(context.Context, Device) (Force, error)                         { return Force{}, ErrAccess }
 func SetForce(context.Context, Device, ForceField, int, int) error             { return ErrAccess }
+
+func InteractiveProfile() (DesktopUser, error) { return DesktopUser{}, ErrAccess }
+func ApplyDesktop(context.Context, DesktopUser, DesktopAction) (DesktopState, error) {
+	return DesktopState{}, ErrAccess
+}

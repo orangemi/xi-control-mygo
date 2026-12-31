@@ -4,7 +4,7 @@
 
 A Windows tray app for Xiaomi and Redmi laptops. Check the current performance mode, battery charge limit, and touch device status in one panel, or try the controls with simulated hardware.
 
-**v0.3.0-dev · M3 in progress · Windows x64** — Run normally for read-only access, or run as administrator to control supported hardware. The interface supports Simplified Chinese and English. Real hardware writes and reboot recovery still need on-device validation.
+**v0.3.0-dev · M4 in progress · Windows x64** — Run normally for read-only access, or run as administrator to control supported hardware. The interface supports Simplified Chinese and English. Real hardware writes and reboot recovery still need on-device validation.
 
 <p align="center">
   <a href="docs/panel.png"><img src="docs/panel.png" width="588" alt="Classic simulator on Windows showing Auto mode, an 80% charge limit, and both touch devices enabled"></a>
@@ -56,7 +56,17 @@ Quit the existing tray instance before switching privileges. Right-click the EXE
 | Touch devices | Switch the touchscreen and touchpad independently. Keep a mouse or keyboard available. A temporary disable normally ends on reboot. A persistent fallback needs another elevated launch to restore. **重启后保持关闭** asks the app to keep a device it disabled off after reboot. |
 | Mi key | Tap to cycle visible modes, double-tap within 300 ms to switch charging, or hold for 400 ms to show the panel. Change or disable the timers in Settings. Requires the vendor’s `HID_EVENT20` events. |
 
-Live preferences and recovery records are stored in `%APPDATA%\XiControlMyGo\settings.json`. This file can contain device instance IDs. Re-enable devices before removing it. If needed, use Windows Device Manager to re-enable the specific HID device. Simulators keep changes in memory. The `--report` command always runs read-only and skips restoration.
+Live preferences and recovery records are normally stored in `%APPDATA%\XiControlMyGo\settings.json`. This file can contain device instance IDs. Re-enable devices before removing it. If needed, use Windows Device Manager to re-enable the specific HID device. Simulators keep changes in memory. The `--report` command always runs read-only and skips restoration.
+
+## Windows integration
+
+In **General**, opt into **Start at login** or **Start menu** separately. The login task runs `--startup` in the tray at standard user privilege, including on battery and session reconnect. The shortcut uses `--settings`. Running the EXE a second time opens the existing Settings window. Quit that tray instance before starting an elevated copy. Mismatched desktop and process accounts require a verified linked user token.
+
+If you move the EXE, start it once from the new folder. The app repairs its own broken links when the old target is gone. It leaves unrelated entries alone. Turn both options off before removing the app.
+
+For portable mode put `portable.txt` or `.portable` beside the EXE before starting. The first run copies existing profile settings if needed, keeping the original. A recognized adjacent `settings.json` also enables portable mode. Use a dedicated folder. To return to your profile, move both the local settings and markers out of that folder after quitting. Check [About](docs/about-en.png) for the active location and any fallback. Avoid sharing configuration files containing custom commands or device IDs.
+
+**Event log** defaults to off. It records only UTC timestamps, event codes and counts beside the active settings file. One previous file is kept after 512 KiB. Simulators and `--report` skip integration and logging.
 
 ## Monitor, key bindings and touchpad
 

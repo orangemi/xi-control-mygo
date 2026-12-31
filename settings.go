@@ -140,6 +140,7 @@ func (a *panel) settingsPage(p palette, page string) {
 				option(entry.name, entry.name, c.Language == entry.lang, func() { a.configure(func(v *settings) { v.Language = entry.lang }) })
 			}
 		})
+		a.systemOptions(p, c, line, option)
 		rule()
 		line("Mi 键", func() {
 			option("启用 Mi 键", "启用手势", !c.MiDisabled, func() { a.configure(func(c *settings) { c.MiDisabled = !c.MiDisabled }) })

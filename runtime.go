@@ -114,7 +114,7 @@ func (a *panel) leaveLive() error {
 	}
 	cfg := a.cfg.Peek()
 	if a.writable() && cfg.Lid.Plan != "" && a.restored {
-		c := control{sys: hw.System{}, cfg: cfg, save: saveSettings, r: hw.Report{Source: "live"}}
+		c := control{sys: hw.System{}, cfg: cfg, save: a.system.store.save, r: hw.Report{Source: "live"}}
 		if err := c.wake(false); err != nil {
 			a.state.Awake = false
 			return err

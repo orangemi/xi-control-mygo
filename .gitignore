@@ -2,3 +2,10 @@
 /xi-control-mygo
 *.exe
 *.syso
+
+# Local portable profile and optional diagnostics
+/settings.json
+/settings-*.tmp
+/.portable
+/portable.txt
+/xi-control-mygo.log*

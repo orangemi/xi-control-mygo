@@ -27,7 +27,7 @@ func TestLanguages(t *testing.T) {
 			}
 		}
 	}
-	for _, page := range []string{"常规", "功能", "电池", "屏幕", "曲线", "触控板", "性能", "按键", "提示", "监控"} {
+	for _, page := range []string{"常规", "功能", "电池", "屏幕", "曲线", "触控板", "性能", "按键", "提示", "监控", "关于"} {
 		a.page.Set(page)
 		check(page, tt)
 		if page == "触控板" {

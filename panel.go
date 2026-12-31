@@ -12,6 +12,7 @@ import (
 )
 
 type panel struct {
+	system                         integration
 	lang                           *ui.Signal[language]
 	pad                            padRuntime
 	monitor                        *dashboard
@@ -60,6 +61,7 @@ func newPanel() *panel {
 		source: ui.NewSignal(hw.Live), report: ui.NewSignal[*hw.Report](nil),
 		details: ui.NewSignal(false), light: ui.NewSignal(false), message: ui.NewSignal(""),
 	}
+	a.system = newIntegration()
 	a.monitor = newDashboard(a)
 	a.pad = newPadRuntime()
 	return a
@@ -67,6 +69,7 @@ func newPanel() *panel {
 
 func (a *panel) stop() {
 	a.monitor.remember()
+	a.diagnose(logStop, 0)
 	a.running = false
 	a.pad.stop()
 	a.syncCopilot()
@@ -111,6 +114,10 @@ func (a *panel) writable() bool {
 func (a *panel) scan(s hw.Scenario) { a.read(s, false) }
 
 func (a *panel) read(s hw.Scenario, guard bool) {
+	if a.system.working.Peek() && s != a.source.Peek() {
+		a.feedback("请等待系统设置完成")
+		return
+	}
 	if a.busy.Peek() {
 		if guard {
 			a.pending = true
@@ -141,8 +148,9 @@ func (a *panel) read(s hw.Scenario, guard bool) {
 		a.lastKey.Set("")
 		a.keyLog = nil
 		a.source.Set(s)
+		a.system.state.Set(hw.DesktopState{})
 		if s == hw.Live {
-			a.setConfig(a.live)
+			a.enterLive(false)
 		} else {
 			demo := defaults()
 			demo.Language = a.lang.Peek()
@@ -167,6 +175,7 @@ func (a *panel) read(s hw.Scenario, guard bool) {
 			}
 			a.reading = false
 			a.message.Set("")
+			a.diagnose(logScan, len(report.Issues))
 			previous := a.report.Peek()
 
 			if previous != nil && previous.Online != nil && report.Online != nil && *report.Online != *previous.Online {
@@ -261,7 +270,7 @@ func (a *panel) configure(change func(*settings)) {
 			a.feedback("配置无法读取")
 			return
 		}
-		if err := saveSettings(c); err != nil {
+		if err := a.system.store.save(c); err != nil {
 			a.feedback("设置保存失败")
 			return
 		}
@@ -300,7 +309,7 @@ func (a *panel) worker(job func(context.Context, *control) (string, error)) {
 	a.reading = false
 	a.busy.Set(true)
 	a.message.Set("正在核对设备状态…")
-	c := &control{sys: hw.System{}, state: a.state, io: hw.System{}, save: saveSettings, r: *r, cfg: a.cfg.Peek()}
+	c := &control{sys: hw.System{}, state: a.state, io: hw.System{}, save: a.system.store.save, r: *r, cfg: a.cfg.Peek()}
 	c.r.Devices = slices.Clone(r.Devices)
 	c.state.Light.Samples = slices.Clone(a.state.Light.Samples)
 	epoch := a.lightEpoch
@@ -317,6 +326,7 @@ func (a *panel) worker(job func(context.Context, *control) (string, error)) {
 			alerting := c.state.Alert != ""
 			a.publish(c)
 			if err != nil {
+				a.diagnose(logFailure, 1)
 				a.feedback("操作失败 · " + err.Error())
 			} else if msg != "" && !alerting {
 				a.feedback(msg)
