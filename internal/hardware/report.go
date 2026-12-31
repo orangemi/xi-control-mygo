@@ -64,6 +64,7 @@ func (d Device) Status() string {
 }
 
 type Inventory struct {
+	Environment
 	Boot                                  string `json:"-"`
 	Model, Board, BIOS                    string
 	Percent                               *int

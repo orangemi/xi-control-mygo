@@ -4,6 +4,8 @@ import "strconv"
 
 // Firmware is decoded from GET replies only. A zero limit is never data.
 type Firmware struct {
+	AdapterKnown          bool
+	AdapterWatts, Health  int
 	Dialect               string
 	ModeState, LimitState State
 	Mode                  string
@@ -25,10 +27,11 @@ func (f Firmware) LimitLabel() string {
 }
 
 type reply struct {
-	Outcome     string
-	Status      State
-	Mode, Limit []byte
-	LimitError  State
+	Adapter, Health []byte
+	Outcome         string
+	Status          State
+	Mode, Limit     []byte
+	LimitError      State
 }
 
 func unavailable(s State) Firmware {
@@ -53,6 +56,13 @@ func decode(r reply) Firmware {
 		f.LimitState = Unsupported
 	case 0x80, 0xe0:
 		f.Dialect = "Classic"
+		if len(r.Adapter) > 6 && r.Adapter[1] == 0x80 && r.Adapter[6] != 255 {
+			f.AdapterKnown = true
+			f.AdapterWatts = int(r.Adapter[6])
+		}
+		if len(r.Health) > 6 && r.Health[1] == 0x80 && r.Health[6] <= 100 {
+			f.Health = int(r.Health[6])
+		}
 		if r.Mode[1] == 0xe0 {
 			f.ModeState = Rejected
 		} else if len(r.Mode) > 4 {

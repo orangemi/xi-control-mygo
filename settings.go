@@ -10,11 +10,15 @@ import (
 	hw "github.com/orangemi/xi-control-mygo/internal/hardware"
 )
 
-const settingsWidth, settingsHeight = 620, 564
+const settingsWidth, settingsHeight = 640, 612
 
 func (a *panel) threshold(n int) {
 	r := a.report.Peek()
 	c := a.cfg.Peek()
+	if c.Traveling {
+		a.feedback("请先取消出行充电")
+		return
+	}
 	if c.Threshold == n {
 		return
 	}
@@ -29,7 +33,12 @@ func (a *panel) threshold(n int) {
 		})
 		return
 	}
-	a.configure(func(c *settings) { c.Threshold = n })
+	a.configure(func(c *settings) {
+		c.Threshold = n
+		if c.TravelGoal <= n {
+			c.TravelGoal = 100
+		}
+	})
 	if a.source.Peek() != hw.Live && r != nil && r.Firmware.Limit == c.Threshold {
 		a.dispatch("保护")
 	}
@@ -40,6 +49,11 @@ func (a *panel) settingsView() {
 		p := dark
 		if a.light.Get() {
 			p = bright
+		}
+		page := a.page.Get()
+		if page == "曲线" {
+			a.curveView(p)
+			return
 		}
 		r, c := a.report.Get(), a.cfg.Get()
 		source := a.source.Get()
@@ -86,6 +100,15 @@ func (a *panel) settingsView() {
 				}
 				ui.Text(status).Style(s.TextColor(p.dim))
 			})
+			a.tabs(p)
+			if page != "常规" {
+				if r != nil {
+					a.more(p, page, r, c, line, option, rule)
+				} else {
+					ui.Text("正在读取设备信息…")
+				}
+				return
+			}
 			line("充电保护", func() {
 				for _, n := range hw.Thresholds {
 					label := strconv.Itoa(n) + "%"

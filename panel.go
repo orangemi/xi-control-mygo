@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -11,32 +12,42 @@ import (
 )
 
 type panel struct {
-	source                     *ui.Signal[hw.Scenario]
-	report                     *ui.Signal[*hw.Report]
-	details, light             *ui.Signal[bool]
-	message                    *ui.Signal[string]
-	hide                       func()
-	post                       func(func())
-	copyText                   func(string)
-	cancel                     context.CancelFunc
-	cfg                        *ui.Signal[settings]
-	busy                       *ui.Signal[bool]
-	watcher                    *ui.Signal[string]
-	gesture                    gesture
-	watchCancel                context.CancelFunc
-	admin                      bool
-	configErr                  error
-	running, pending, restored bool
-	notify                     func(string)
-	updateIcon                 func()
-	openSettings               func()
-	showPanel                  func()
-	systemDark                 bool
-	live                       settings
+	lightEpoch                 int
+	sampleCancel               context.CancelFunc
+	sampleFast, displayRequest bool
+	page                       *ui.Signal[string]
+	curveSource                *ui.Signal[int]
+	selected                   *ui.Signal[int]
+	state                      session
+	release                    func()
+
+	reading, locked, sleeping, settingsVisible bool
+	source                                     *ui.Signal[hw.Scenario]
+	report                                     *ui.Signal[*hw.Report]
+	details, light                             *ui.Signal[bool]
+	message                                    *ui.Signal[string]
+	hide                                       func()
+	post                                       func(func())
+	copyText                                   func(string)
+	cancel                                     context.CancelFunc
+	cfg                                        *ui.Signal[settings]
+	busy                                       *ui.Signal[bool]
+	watcher                                    *ui.Signal[string]
+	gesture                                    gesture
+	watchCancel                                context.CancelFunc
+	admin                                      bool
+	configErr                                  error
+	running, pending, restored                 bool
+	notify                                     func(string)
+	updateIcon                                 func()
+	openSettings                               func()
+	showPanel                                  func()
+	systemDark                                 bool
+	live                                       settings
 }
 
 func newPanel() *panel {
-	return &panel{
+	return &panel{page: ui.NewSignal("常规"), curveSource: ui.NewSignal(1), selected: ui.NewSignal(0),
 		cfg: ui.NewSignal(defaults()), busy: ui.NewSignal(false), watcher: ui.NewSignal("未连接"), live: defaults(),
 		source: ui.NewSignal(hw.Live), report: ui.NewSignal[*hw.Report](nil),
 		details: ui.NewSignal(false), light: ui.NewSignal(false), message: ui.NewSignal(""),
@@ -45,6 +56,7 @@ func newPanel() *panel {
 
 func (a *panel) stop() {
 	a.running = false
+	_ = a.leaveLive()
 	if a.cancel != nil {
 		a.cancel()
 	}
@@ -81,6 +93,7 @@ func (a *panel) writable() bool {
 }
 
 func (a *panel) scan(s hw.Scenario) { a.read(s, false) }
+
 func (a *panel) read(s hw.Scenario, guard bool) {
 	if a.busy.Peek() {
 		if guard {
@@ -96,6 +109,11 @@ func (a *panel) read(s hw.Scenario, guard bool) {
 	}
 	switching := s != a.source.Peek()
 	if switching {
+		if err := a.leaveLive(); err != nil {
+			a.feedback(err.Error())
+			return
+		}
+		a.restored = false
 		a.pending = false
 		a.stopWatch()
 		a.source.Set(s)
@@ -108,6 +126,7 @@ func (a *panel) read(s hw.Scenario, guard bool) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel = cancel
+	a.reading = true
 	a.message.Set("正在读取设备信息…")
 	go func() {
 		query, done := context.WithTimeout(ctx, deadline)
@@ -120,10 +139,17 @@ func (a *panel) read(s hw.Scenario, guard bool) {
 			if ctx.Err() != nil {
 				return
 			}
+			a.reading = false
 			a.message.Set("")
+			previous := a.report.Peek()
+
+			if previous != nil && previous.Online != nil && report.Online != nil && *report.Online != *previous.Online {
+				guard = true
+			}
 			a.report.Set(&report)
 			a.changed()
 			if !a.writable() {
+				a.pending = false
 				return
 			}
 			a.startWatch()
@@ -135,9 +161,16 @@ func (a *panel) read(s hw.Scenario, guard bool) {
 				if report.Board != "" && report.BIOS != "" && report.Boot != "" {
 					a.restored = true
 				}
+				asleep := a.sleeping
 				a.worker(func(ctx context.Context, c *control) (string, error) {
 					was := c.r.Firmware.Limit
 					err := c.reconcile(ctx, boot, restoreCharge)
+					if !asleep && c.r.Board != "" && c.r.BIOS != "" {
+						err = errors.Join(err, c.update(ctx, time.Now(), restoreCharge))
+					}
+					if restoreCharge && c.r.Online != nil && *c.r.Online && c.cfg.ShowWatts && err == nil {
+						return charger(c.r.Firmware, c.cfg.WeakWatts), nil
+					}
 					if was != c.r.Firmware.Limit && err == nil {
 						return "已恢复充电上限 · " + c.r.Firmware.LimitLabel(), nil
 					}
@@ -149,7 +182,7 @@ func (a *panel) read(s hw.Scenario, guard bool) {
 }
 
 func (a *panel) startWatch() {
-	if !a.writable() || a.watchCancel != nil || a.cfg.Peek().MiDisabled {
+	if !a.writable() || a.watchCancel != nil || (a.cfg.Peek().MiDisabled && a.cfg.Peek().HideRate) {
 		return
 	}
 	r := a.report.Peek()
@@ -158,13 +191,23 @@ func (a *panel) startWatch() {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.watchCancel = cancel
-	a.watcher.Set("正在连接")
+	if !a.cfg.Peek().MiDisabled {
+		a.watcher.Set("正在连接")
+	}
 	go hw.WatchMi(ctx, func(event string) {
 		a.post(func() {
 			if ctx.Err() != nil {
 				return
 			}
+			if a.cfg.Peek().MiDisabled && event != "rate" {
+				a.watcher.Set("已关闭")
+				return
+			}
 			switch event {
+			case "rate":
+				if !a.cfg.Peek().HideRate {
+					a.dispatch("轮换")
+				}
 			case "ready":
 				a.watcher.Set("已连接")
 			case "offline":
@@ -235,12 +278,9 @@ func (a *panel) configure(change func(*settings)) {
 		}
 	}
 	a.setConfig(c)
-	if c.MiDisabled != before.MiDisabled {
-		if c.MiDisabled {
-			a.stopWatch()
-		} else {
-			a.startWatch()
-		}
+	if c.MiDisabled != before.MiDisabled || c.HideRate != before.HideRate {
+		a.stopWatch()
+		a.startWatch()
 	}
 	if c.DoubleMS != before.DoubleMS || c.HoldMS != before.HoldMS {
 		a.gesture.reset()
@@ -251,7 +291,14 @@ func (a *panel) configure(change func(*settings)) {
 // A live operation owns an immutable snapshot of the selected source.
 // While a write is pending, scans cannot replace its result.
 func (a *panel) worker(job func(context.Context, *control) (string, error)) {
-	if !a.writable() || a.busy.Peek() {
+	if a.busy.Peek() {
+		return
+	}
+	if a.source.Peek() != hw.Live && a.report.Peek() != nil {
+		a.simulate(job)
+		return
+	}
+	if !a.writable() {
 		return
 	}
 	r := a.report.Peek()
@@ -261,23 +308,28 @@ func (a *panel) worker(job func(context.Context, *control) (string, error)) {
 	if a.cancel != nil {
 		a.cancel()
 	}
+	a.reading = false
 	a.busy.Set(true)
 	a.message.Set("正在核对设备状态…")
-	c := &control{io: hw.System{}, save: saveSettings, r: *r, cfg: a.cfg.Peek()}
+	c := &control{sys: hw.System{}, state: a.state, io: hw.System{}, save: saveSettings, r: *r, cfg: a.cfg.Peek()}
 	c.r.Devices = slices.Clone(r.Devices)
+	c.state.Light.Samples = slices.Clone(a.state.Light.Samples)
+	epoch := a.lightEpoch
 	go func() {
 		ctx, done := context.WithTimeout(context.Background(), 25*time.Second)
 		defer done()
 		msg, err := job(ctx, c)
 		a.post(func() {
 			a.busy.Set(false)
-			a.setConfig(c.cfg)
-			a.report.Set(&c.r)
-			a.changed()
 			a.message.Set("")
+			if epoch != a.lightEpoch {
+				c.state.Light = lightState{}
+			}
+			alerting := c.state.Alert != ""
+			a.publish(c)
 			if err != nil {
 				a.feedback("操作失败 · " + err.Error())
-			} else if msg != "" {
+			} else if msg != "" && !alerting {
 				a.feedback(msg)
 			}
 			if a.pending {
@@ -317,43 +369,7 @@ func (a *panel) dispatch(action string) {
 		a.worker(func(ctx context.Context, c *control) (string, error) { return c.perform(ctx, action) })
 		return
 	}
-	next := *r
-	msg := ""
-	switch action {
-	case "touchscreen", "touchpad":
-		i, state := r.PhysicalIndex(action)
-		if state != hw.OK {
-			a.feedback(state.String())
-			return
-		}
-		next.Devices = slices.Clone(r.Devices)
-		if next.Devices[i].Problem == 22 {
-			next.Devices[i].Problem = 0
-		} else {
-			next.Devices[i].Problem = 22
-		}
-		msg = deviceName(action) + next.DeviceStatus(action)
-	case "保护", "充满":
-		if next.Firmware.LimitState != hw.OK {
-			a.feedback("充电上限 · " + next.Firmware.LimitLabel())
-			return
-		}
-		next.Firmware.Limit = a.cfg.Peek().Threshold
-		if action == "充满" {
-			next.Firmware.Limit = 100
-		}
-		msg = "充电上限 · " + next.Firmware.LimitLabel()
-	default:
-		if next.Firmware.ModeState != hw.OK {
-			a.feedback("性能模式 · " + next.Firmware.ModeLabel())
-			return
-		}
-		next.Firmware.Mode = action
-		msg = "性能模式 · " + action
-	}
-	a.report.Set(&next)
-	a.changed()
-	a.feedback("模拟 · " + msg)
+	a.worker(func(ctx context.Context, c *control) (string, error) { return c.perform(ctx, action) })
 }
 
 func (a *panel) hint(r *hw.Report) string {

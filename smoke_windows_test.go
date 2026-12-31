@@ -63,6 +63,20 @@ func TestMain(m *testing.M) {
 						failure = err
 						return
 					}
+					if name == "settings-windows.png" {
+						for page, file := range map[string]string{"电源": "power", "电池": "battery", "屏幕": "screen", "曲线": "curve"} {
+							app.page.Set(page)
+							data, err := window.CapturePage()
+							if err != nil {
+								failure = err
+								return
+							}
+							if err = os.WriteFile(filepath.Join(filepath.Dir(path), file+"-windows.png"), data, 0600); err != nil {
+								failure = err
+								return
+							}
+						}
+					}
 					seen++
 				}
 				if seen != 2 {

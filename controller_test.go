@@ -167,6 +167,9 @@ func TestSettingsFile(t *testing.T) {
 	t.Setenv("AppData", dir)
 	t.Setenv("HOME", dir)
 	c := defaults()
+	c.SyncPower = true
+	c.Curves[0].train(120, 54)
+	c.Rates[1] = 90
 	for _, v := range []int{70, 60} {
 		c.Threshold = v
 		if err := saveSettings(c); err != nil {

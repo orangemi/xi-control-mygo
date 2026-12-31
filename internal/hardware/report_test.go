@@ -11,11 +11,11 @@ func TestFirmwareWireFormats(t *testing.T) {
 		json string
 		want Firmware
 	}{
-		{`{"Status":"ok","Mode":[0,128,0,0,9],"Limit":[0,128,0,0,0,0,6]}`, Firmware{"Classic", OK, OK, "智能", 60}},
-		{`{"Status":"ok","Mode":[0,8,1],"Limit":[0,16,2]}`, Firmware{"Echo", OK, Unsupported, "均衡", 0}},
-		{`{"Status":"ok","Mode":[0,224,0],"Limit":[0,128,0,0,0,0,0]}`, Firmware{"Classic", Rejected, OK, "", 100}},
-		{`{"Status":"ok","Mode":[0,128,0,0,10],"LimitError":"denied"}`, Firmware{"Classic", OK, Denied, "节能", 0}},
-		{`{"Status":"ok","Mode":[0,128,0,0,99],"Limit":[0,128,0]}`, Firmware{"Classic", Unknown, Unknown, "", 0}},
+		{`{"Status":"ok","Mode":[0,128,0,0,9],"Limit":[0,128,0,0,0,0,6]}`, Firmware{Dialect: "Classic", ModeState: OK, LimitState: OK, Mode: "智能", Limit: 60}},
+		{`{"Status":"ok","Mode":[0,8,1],"Limit":[0,16,2]}`, Firmware{Dialect: "Echo", ModeState: OK, LimitState: Unsupported, Mode: "均衡", Limit: 0}},
+		{`{"Status":"ok","Mode":[0,224,0],"Limit":[0,128,0,0,0,0,0]}`, Firmware{Dialect: "Classic", ModeState: Rejected, LimitState: OK, Mode: "", Limit: 100}},
+		{`{"Status":"ok","Mode":[0,128,0,0,10],"LimitError":"denied"}`, Firmware{Dialect: "Classic", ModeState: OK, LimitState: Denied, Mode: "节能", Limit: 0}},
+		{`{"Status":"ok","Mode":[0,128,0,0,99],"Limit":[0,128,0]}`, Firmware{Dialect: "Classic", ModeState: Unknown, LimitState: Unknown, Mode: "", Limit: 0}},
 		{`{"Status":"ok","Mode":[0,8]}`, unavailable(Unknown)},
 		{`{"Status":"ok","Mode":[0,13,1]}`, unavailable(Unknown)},
 		{`{"Status":"denied"}`, unavailable(Denied)},

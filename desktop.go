@@ -34,6 +34,14 @@ func (a *panel) menu(show func(bool)) *mygo.Menu {
 			modes.Submenu = append(modes.Submenu, item(mode, func() { a.dispatch(mode) }))
 		}
 		items = append(items, modes, item(fmt.Sprintf("充电保护 · %d%%", cfg.Threshold), func() { a.dispatch("保护") }), item("充满 · 100%", func() { a.dispatch("充满") }))
+		items = append(items, item("出行充电", func() { a.dispatch("出行") }))
+		if !cfg.HideAwake {
+			items = append(items, item("保持唤醒", func() { a.dispatch("唤醒") }))
+		}
+		items = append(items, item("关闭屏幕", func() { a.dispatch("熄屏") }))
+		if !cfg.HideRate {
+			items = append(items, item("自动刷新率", func() { a.dispatch("自动刷新率") }), item("轮换刷新率", func() { a.dispatch("轮换") }))
+		}
 		for _, kind := range []string{"touchscreen", "touchpad"} {
 			if cfg.showDevice(r, kind) {
 				items = append(items, item(deviceName(kind)+" · "+r.DeviceStatus(kind), func() { a.dispatch(kind) }))
@@ -54,12 +62,14 @@ func (a *panel) desktop(tray *mygo.Tray, show func(bool)) {
 				if !e.Quitting {
 					e.PreventDefault()
 					preferences.Hide()
+					a.settingsVisible = false
 				}
 			})
 		}
 		if preferences.IsMinimized() {
 			preferences.Restore()
 		}
+		a.settingsVisible = true
 		preferences.Show()
 		preferences.Focus()
 	}
@@ -104,6 +114,10 @@ func (a *panel) desktop(tray *mygo.Tray, show func(bool)) {
 		if a.busy.Peek() {
 			e.PreventDefault()
 			a.feedback("操作进行中，请稍后退出")
+			return
+		}
+		if err := a.leaveLive(); err != nil {
+			a.feedback("恢复合盖策略失败，已保留恢复记录")
 		}
 	})
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) { a.stop(); stopPower(); stopOSD(); tray.Destroy() })
@@ -194,7 +208,11 @@ func (a *panel) powerEvents() func() {
 			})
 		})
 	}
-	off := mygo.Power.OnResume(func() { a.stopWatch(); refresh() })
+	reset := func() { a.lightEpoch++; a.state.Light = lightState{} }
+	lockOff := mygo.Power.OnLockScreen(func() { a.locked = true; reset() })
+	unlockOff := mygo.Power.OnUnlockScreen(func() { a.locked = false; reset() })
+	suspendOff := mygo.Power.OnSuspend(func() { a.sleeping = true; a.stopSamples(); reset(); a.stopWatch() })
+	off := mygo.Power.OnResume(func() { a.sleeping = false; reset(); a.stopWatch(); refresh() })
 	last := mygo.Power.IsOnBattery()
 	ticker := time.NewTicker(2 * time.Second)
 	done := make(chan struct{})
@@ -210,7 +228,10 @@ func (a *panel) powerEvents() func() {
 					}
 					if now := mygo.Power.IsOnBattery(); now != last {
 						last = now
+						reset()
 						refresh()
+					} else {
+						a.sample()
 					}
 				})
 			}
@@ -218,6 +239,9 @@ func (a *panel) powerEvents() func() {
 	}()
 	return func() {
 		off()
+		suspendOff()
+		lockOff()
+		unlockOff()
 		ticker.Stop()
 		close(done)
 		if timer != nil {
