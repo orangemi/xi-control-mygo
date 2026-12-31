@@ -4,7 +4,7 @@
 
 面向小米和 Redmi 笔记本的 Windows 托盘工具。打开快捷面板，就能查看当前性能模式、充电上限、触摸屏和触控板状态。没有对应机型，也可以用模拟设备体验操作。
 
-**v0.3.0-dev · M3 开发中 · Windows x64**　普通权限下只读，以管理员身份运行可控制支持的硬件。界面语言为简体中文。真实硬件写入和重启恢复仍待真机验收。
+**v0.3.0-dev · M3 开发中 · Windows x64**　普通权限下只读，以管理员身份运行可控制支持的硬件。支持简体中文和英文。真实硬件写入和重启恢复仍待真机验收。
 
 <p align="center">
   <a href="docs/panel.png"><img src="docs/panel.png" width="588" alt="Windows 上的 Classic 模拟面板，当前为智能模式，充电上限为 80%，触摸屏和触控板均已开启"></a>
@@ -44,6 +44,8 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -tags=mygo_nowebview 
 使用 **Tab** 进入控件区，**方向键** 移动焦点，**回车** 或 **空格** 确认。按 **Esc** 从报告返回，或收起快捷面板。
 
 ## 日常控制
+
+在 **设置 → 常规 → 界面语言** 中切换[英文](docs/settings-en.png)或简体中文。托盘、面板、监视器和提示同步切换。本机模式保存语言，模拟模式仅本次有效。在[功能页](docs/features.png)隐藏功能后，按键和重按菜单也会隐藏对应动作，保留原有绑定。充电区的红色 **!** 表示弱充，**?** 表示没有 PD 协商功率。
 
 切换权限前，先从托盘退出已有实例。右键单击 EXE，选择 **以管理员身份运行**，在 **本机** 下确认出现 **本机控制**。点击面板顶部的滑杆图标打开[独立设置窗口](docs/settings.png)，也可以通过托盘右键菜单直接操作。快捷面板失焦收起，设置窗口有独立的任务栏按钮。
 
@@ -93,7 +95,7 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -tags=mygo_nowebview 
 
 | 设置页 | 试用步骤 |
 | --- | --- |
-| [电源](docs/power.png) | 为电池供电选择静音，点击 **插拔电源** 观察切换。也可固定当前模式或恢复上次手动选择。Windows 电源模式联动默认关闭，MiDeviceService 运行中或电源计划不兼容时会暂停。 |
+| [性能](docs/power.png) | 为电池供电选择静音，点击 **插拔电源** 观察切换。也可固定当前模式或恢复上次手动选择。Windows 电源模式联动默认关闭，MiDeviceService 运行中或电源计划不兼容时会暂停。 |
 | [电池](docs/battery.png) | 将基础保护设为 60% 并应用，出行上限选 80%，点击 **开始出行**，再点两次 **电量 +5%**。达到 79% 后提醒，模拟拔电恢复 60%。出行目标为 100% 时等到充满。自定义声音支持未压缩的 PCM WAV 文件。 |
 | [屏幕](docs/screen.png) | 接电和电池可分别记忆亮度和设限。开启感光调节会停用固定记忆。Windows 自适应亮度开启时暂停感光调节与限亮。自动刷新率选取内屏最近档，**保持** 会记住当前供电下的轮换选择。 |
 | [曲线](docs/curve.png) | 先选择接电或电池曲线。拖动调整，双击添加，右键删除。也可用左右键选择，上下键调亮度，Shift 加左右键调光照，Insert 和 Delete 增删。 |
@@ -131,6 +133,8 @@ Get-Content .\machine.json -Raw -Encoding UTF8 | ConvertFrom-Json | Select-Objec
 请分别查看 `ModeState` 和 `LimitState`。有些机型能读取性能模式，但不支持读取充电上限。报告不含序列号和设备实例 ID，分享前仍建议检查机型与 BIOS 信息。
 
 ## Windows 构建与发布
+
+应用不在后台检查新版本，也不推送版本通知。
 
 只有推送标签或手动运行才会触发此工作流。发布前，GitHub Actions 会在 Windows 上运行 `go vet` 和 Go 测试，构建 EXE，并验证它能导出 Classic 模拟报告。每次发布请使用新标签。
 

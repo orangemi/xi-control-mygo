@@ -75,6 +75,9 @@ func (a *panel) syncPad() {
 		return
 	}
 	opt := cfg.Gestures.effective(r.Touchpad)
+	if !cfg.allowsAction(opt.Heavy) {
+		opt.Heavy = ""
+	}
 	if !opt.Edges && opt.Heavy == "" {
 		p.stop()
 		return

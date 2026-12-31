@@ -80,7 +80,7 @@ func (a *panel) publish(c *control) {
 			path = c.cfg.SoundFile
 		}
 		if !a.locked || !travel || c.cfg.LockToast {
-			notice := mygo.NewNotification(mygo.NotificationOptions{Title: title, Body: msg, Silent: true})
+			notice := mygo.NewNotification(mygo.NotificationOptions{Title: title, Body: a.lang.Peek().tr(msg), Silent: true})
 			if err := notice.Show(); err != nil {
 				a.message.Set(msg + " · 系统通知不可用")
 			}

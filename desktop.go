@@ -17,11 +17,11 @@ func currentDisplay() mygo.Display {
 	return mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
 }
 
-func item(label string, run func()) *mygo.MenuItem {
-	return &mygo.MenuItem{Label: label, Click: func(*mygo.MenuItem, *mygo.Window) { run() }}
+func (a *panel) item(label string, run func()) *mygo.MenuItem {
+	return &mygo.MenuItem{Label: a.lang.Peek().tr(label), Click: func(*mygo.MenuItem, *mygo.Window) { run() }}
 }
 func (a *panel) menu(show func(bool)) *mygo.Menu {
-	items := []*mygo.MenuItem{item("快速设置", func() { show(false) }), item("监视器", a.monitor.open)}
+	items := []*mygo.MenuItem{a.item("快速设置", func() { show(false) }), a.item("监视器", a.monitor.open)}
 	if r := a.report.Peek(); r != nil {
 		cfg := a.cfg.Peek()
 		f := r.Firmware
@@ -29,26 +29,26 @@ func (a *panel) menu(show func(bool)) *mygo.Menu {
 		if a.source.Peek() != hw.Live {
 			label = "模拟 · " + label
 		}
-		modes := &mygo.MenuItem{Label: label}
+		modes := &mygo.MenuItem{Label: a.lang.Peek().tr(label)}
 		for _, mode := range cfg.visible(r, supply(r)) {
-			modes.Submenu = append(modes.Submenu, item(mode, func() { a.dispatch(mode) }))
+			modes.Submenu = append(modes.Submenu, a.item(mode, func() { a.dispatch(mode) }))
 		}
-		items = append(items, modes, item(fmt.Sprintf("充电保护 · %d%%", cfg.Threshold), func() { a.dispatch("保护") }), item("充满 · 100%", func() { a.dispatch("充满") }))
-		items = append(items, item("出行充电", func() { a.dispatch("出行") }))
+		items = append(items, modes, a.item(fmt.Sprintf("充电保护 · %d%%", cfg.Threshold), func() { a.dispatch("保护") }), a.item("充满 · 100%", func() { a.dispatch("充满") }))
+		items = append(items, a.item("出行充电", func() { a.dispatch("出行") }))
 		if !cfg.HideAwake {
-			items = append(items, item("保持唤醒", func() { a.dispatch("唤醒") }))
+			items = append(items, a.item("保持唤醒", func() { a.dispatch("唤醒") }))
 		}
-		items = append(items, item("关闭屏幕", func() { a.dispatch("熄屏") }))
+		items = append(items, a.item("关闭屏幕", func() { a.dispatch("熄屏") }))
 		if !cfg.HideRate {
-			items = append(items, item("自动刷新率", func() { a.dispatch("自动刷新率") }), item("轮换刷新率", func() { a.dispatch("轮换") }))
+			items = append(items, a.item("自动刷新率", func() { a.dispatch("自动刷新率") }), a.item("轮换刷新率", func() { a.dispatch("轮换") }))
 		}
 		for _, kind := range []string{"touchscreen", "touchpad"} {
 			if cfg.showDevice(r, kind) {
-				items = append(items, item(deviceName(kind)+" · "+r.DeviceStatus(kind), func() { a.dispatch(kind) }))
+				items = append(items, a.item(deviceName(kind)+" · "+r.DeviceStatus(kind), func() { a.dispatch(kind) }))
 			}
 		}
 	}
-	items = append(items, mygo.Separator(), item("硬件报告", func() { show(true) }), item("刷新检测", func() { a.scan(a.source.Peek()) }), item("设置", a.openSettings), mygo.Separator(), &mygo.MenuItem{Label: "退出", Role: mygo.RoleQuit})
+	items = append(items, mygo.Separator(), a.item("硬件报告", func() { show(true) }), a.item("刷新检测", func() { a.scan(a.source.Peek()) }), a.item("设置", a.openSettings), mygo.Separator(), &mygo.MenuItem{Label: a.lang.Peek().tr("退出"), Role: mygo.RoleQuit})
 	return mygo.NewMenu(items)
 }
 
@@ -56,7 +56,7 @@ func (a *panel) desktop(tray *mygo.Tray, show func(bool)) {
 	var preferences *mygo.Window
 	a.openSettings = func() {
 		if preferences == nil {
-			preferences = mygo.NewWindow(mygo.WindowOptions{Title: title + " · 设置", Width: settingsWidth, Height: settingsHeight, Hidden: true, DisableResize: true, DisableMaximize: true, Content: ui.View(a.settingsView)})
+			preferences = mygo.NewWindow(mygo.WindowOptions{Title: title + a.lang.Peek().tr(" · 设置"), Width: settingsWidth, Height: settingsHeight, Hidden: true, DisableResize: true, DisableMaximize: true, Content: ui.View(a.settingsView)})
 			preferences.SetIcon(trayIcon())
 			preferences.OnClose(func(e *mygo.CloseEvent) {
 				if !e.Quitting {
@@ -74,12 +74,16 @@ func (a *panel) desktop(tray *mygo.Tray, show func(bool)) {
 		preferences.Focus()
 	}
 	a.updateIcon = func() {
+		lang := a.lang.Peek()
+		if preferences != nil {
+			preferences.SetTitle(title + lang.tr(" · 设置"))
+		}
 		r := a.report.Peek()
 		if r == nil {
 			return
 		}
 		tray.SetIcon(modeIcon(r.Firmware.Mode, tray.Dark()), false)
-		tray.SetToolTip(title + " " + version + " · " + a.source.Peek().Label() + " · " + r.Firmware.ModeLabel() + " · " + r.Firmware.LimitLabel())
+		tray.SetToolTip(lang.tr(title + " " + version + " · " + a.source.Peek().Label() + " · " + r.Firmware.ModeLabel() + " · " + r.Firmware.LimitLabel()))
 	}
 	tray.OnAppearanceChange(a.changed)
 	tray.OnRightClick(func() {
@@ -178,11 +182,7 @@ func (a *panel) powerEvents() func() {
 					if now := mygo.Power.IsOnBattery(); now != last {
 						last = now
 						if a.source.Peek() == hw.Live {
-							if now {
-								a.feedback("电源 · 电池供电")
-							} else {
-								a.feedback("电源 · 已接电源")
-							}
+							a.feedback(powerStatus(a.report.Peek(), now))
 						}
 						reset()
 						refresh()

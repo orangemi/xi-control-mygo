@@ -223,7 +223,7 @@ func (c *control) perform(ctx context.Context, action string) (string, error) {
 		if c.cfg.AutoRate {
 			label = "已开启"
 		}
-		return "自动刷新率" + label, c.persist()
+		return "自动刷新率 · " + label, c.persist()
 	case "touchscreen", "touchpad":
 		if c.cfg.touch(action).Hidden {
 			return "", errors.New("该功能已隐藏")
@@ -234,7 +234,7 @@ func (c *control) perform(ctx context.Context, action string) (string, error) {
 		}
 		enable := r.Devices[i].Problem == 22
 		err := c.device(ctx, action, enable)
-		return deviceName(action) + r.DeviceStatus(action), err
+		return deviceName(action) + " · " + r.DeviceStatus(action), err
 	case "保护", "充满":
 		if action == "保护" && c.cfg.Traveling {
 			err := c.travel(ctx, false)

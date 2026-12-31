@@ -12,6 +12,7 @@ import (
 )
 
 type panel struct {
+	lang                           *ui.Signal[language]
 	pad                            padRuntime
 	monitor                        *dashboard
 	copilotRegistered, modePending bool
@@ -54,7 +55,7 @@ type panel struct {
 }
 
 func newPanel() *panel {
-	a := &panel{editingKey: ui.NewSignal(-1), lastKey: ui.NewSignal(""), page: ui.NewSignal("常规"), curveSource: ui.NewSignal(1), selected: ui.NewSignal(0),
+	a := &panel{lang: ui.NewSignal(chinese), editingKey: ui.NewSignal(-1), lastKey: ui.NewSignal(""), page: ui.NewSignal("常规"), curveSource: ui.NewSignal(1), selected: ui.NewSignal(0),
 		cfg: ui.NewSignal(defaults()), busy: ui.NewSignal(false), watcher: ui.NewSignal("未连接"), live: defaults(),
 		source: ui.NewSignal(hw.Live), report: ui.NewSignal[*hw.Report](nil),
 		details: ui.NewSignal(false), light: ui.NewSignal(false), message: ui.NewSignal(""),
@@ -143,7 +144,9 @@ func (a *panel) read(s hw.Scenario, guard bool) {
 		if s == hw.Live {
 			a.setConfig(a.live)
 		} else {
-			a.setConfig(defaults())
+			demo := defaults()
+			demo.Language = a.lang.Peek()
+			a.setConfig(demo)
 		}
 		a.report.Set(nil)
 	}
@@ -227,6 +230,7 @@ func (a *panel) startWatch() {
 }
 
 func (a *panel) setConfig(c settings) {
+	a.lang.Set(c.Language)
 	a.cfg.Set(c)
 	if c.MiDisabled {
 		a.watcher.Set("已关闭")

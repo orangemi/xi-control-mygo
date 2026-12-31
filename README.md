@@ -4,7 +4,7 @@
 
 A Windows tray app for Xiaomi and Redmi laptops. Check the current performance mode, battery charge limit, and touch device status in one panel, or try the controls with simulated hardware.
 
-**v0.3.0-dev · M3 in progress · Windows x64** — Run normally for read-only access, or run as administrator to control supported hardware. The UI is in Simplified Chinese. Real hardware writes and reboot recovery still need on-device validation.
+**v0.3.0-dev · M3 in progress · Windows x64** — Run normally for read-only access, or run as administrator to control supported hardware. The interface supports Simplified Chinese and English. Real hardware writes and reboot recovery still need on-device validation.
 
 <p align="center">
   <a href="docs/panel.png"><img src="docs/panel.png" width="588" alt="Classic simulator on Windows showing Auto mode, an 80% charge limit, and both touch devices enabled"></a>
@@ -36,6 +36,8 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -tags=mygo_nowebview 
 On Linux outside WSL, run just the build command and copy `build/xi-control-mygo.exe` to Windows.
 
 ## Explore the panel
+
+Open the sliders icon and choose **常规 → English**. The panel, tray, settings, monitor and notifications switch immediately. Live mode remembers your choice. A demo change stays in memory. See [General](docs/settings-en.png) and [Features](docs/features.png). Hiding a feature also hides its actions without erasing bindings. A red **!** indicates a weak adapter and **?** indicates no PD rating.
 
 1. In **Classic**, select **静音** (Quiet), then **100%**. Open **硬件报告** (Hardware report) to see both values change. Refresh or switch sources to reset the simulation.
 2. Select **本机** (This PC) in the bottom row to read the actual hardware. Use the refresh icon to take a new snapshot. The timestamp shows when the scan started.
@@ -93,7 +95,7 @@ In **Classic**, open Settings with the sliders icon. All simulated changes stay 
 
 | Page | What to try |
 | --- | --- |
-| [电源 · Power](docs/power.png) | Choose a battery profile and click **插拔电源** to simulate unplugging. You can also keep the current mode fixed or restore your last manual choice. Windows power mode sync is opt-in and pauses if MiDeviceService is running or the active plan is incompatible. |
+| [性能 · Performance](docs/power.png) | Choose a battery profile and click **插拔电源** to simulate unplugging. You can also keep the current mode fixed or restore your last manual choice. Windows power mode sync is opt-in and pauses if MiDeviceService is running or the active plan is incompatible. |
 | [电池 · Battery](docs/battery.png) | Apply a 60% base limit, select 80% for travel, then **开始出行**. Click **电量 +5%** twice. At 79% or above you get a reminder. Unplugging restores 60%. A 100% travel target waits for a full charge. Choose an uncompressed PCM WAV file for custom sound. |
 | [屏幕 · Display](docs/screen.png) | Set separate caps or memories for AC and battery. Automatic brightness replaces fixed memory. Windows adaptive brightness pauses both automatic dimming and the cap. Refresh rate control uses the nearest available internal display mode. **保持** keeps the chosen rate, **轮换** cycles through the selected subset. |
 | [曲线 · Light curves](docs/curve.png) | Select AC or battery. Drag points, double-click to add and right-click to remove. Use left/right to select, up/down for brightness, Shift + left/right for lux, and Insert/Delete to edit. |
@@ -137,7 +139,7 @@ Only a tag push or a manual run starts this workflow. Before publishing, GitHub 
 - **Tag push** — Push any tag, for example `git tag v0.1.0` followed by `git push origin v0.1.0`.
 - **Manual release** — Open **Actions → Windows build and release → Run workflow** and select a branch. Enter `0.1.0` or `v0.1.0` to create `v0.1.0` at the selected commit. The default `auto` uses `git describe` (for example, `v0.1.0-3-gabcdef12`) or the short commit hash when there is no matching tag. If the tag already exists, enter a new version.
 
-GitHub Releases includes the tested EXE, its `.sha256` checksum and generated release notes. The tray tooltip shows the tag without its leading `v`.
+The app does not check for updates in the background or send version notifications. GitHub Releases includes the tested EXE, its `.sha256` checksum and generated release notes. The tray tooltip shows the tag without its leading `v`.
 
 ## Development and verification
 

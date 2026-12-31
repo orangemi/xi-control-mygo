@@ -56,15 +56,12 @@ func (a *panel) overlay() func() {
 	a.notify = func(msg string) {
 		if osd == nil {
 			osd = mygo.NewWindow(mygo.WindowOptions{
-				Title: title + " · 提示", Width: w, Height: h, Hidden: true, Frameless: true, Transparent: true,
+				Title: title + a.lang.Peek().tr(" · 提示"), Width: w, Height: h, Hidden: true, Frameless: true, Transparent: true,
 				DisableShadow: true, AlwaysOnTop: true, SkipTaskbar: true, DisableFocus: true, IgnoreMouseEvents: true,
 				Content: ui.View(func() {
 					ui.Current().Root().Style(s.Background(s.Transparent))
 					ui.Dynamic(func() {
-						p := dark
-						if a.light.Get() {
-							p = bright
-						}
+						p := a.palette()
 						row().Style(s.Background(p.card), s.Radius(16), s.PaddingX(18), s.Height(h), s.BorderWidth(1), s.BorderColor(p.border)).Children(func() {
 							msg := text.Get()
 							icon := osdIcon(msg)
@@ -74,7 +71,7 @@ func (a *panel) overlay() func() {
 							default:
 								ui.Image(icons[icon]).Style(s.Width(30), s.Height(30))
 							}
-							ui.Text(msg).Style(s.TextColor(p.text), s.FontSize(14), s.Shrink(1))
+							ui.Text(p.tr(msg)).Style(s.TextColor(p.text), s.FontSize(14), s.Shrink(1))
 							if (icon == "亮度" || icon == "音量") && strings.HasSuffix(msg, "%") {
 								if percent, err := strconv.Atoi(msg[strings.LastIndex(msg, " ")+1 : len(msg)-1]); err == nil {
 									ui.Spacer()
@@ -93,6 +90,7 @@ func (a *panel) overlay() func() {
 		cfg := a.cfg.Peek()
 		pos := cfg.OSD.Position
 		opacity := float64(cfg.OSD.Opacity) / 100
+		osd.SetTitle(title + a.lang.Peek().tr(" · 提示"))
 		text.Set(msg)
 		wa := currentDisplay().WorkArea
 		osd.SetPosition(osdAxis(wa.X, wa.Width, w, pos%3, 24), osdAxis(wa.Y, wa.Height, h, pos/3, 56))

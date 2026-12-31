@@ -21,6 +21,7 @@ func TestMain(m *testing.M) {
 	var failure error
 	mygo.App.WhenReady(func() {
 		w, app := start(hw.Classic)
+		app.configure(func(c *settings) { c.Language = chinese })
 		time.AfterFunc(time.Second, func() {
 			mygo.RunOnMain(func() {
 				defer mygo.App.Quit()
@@ -77,24 +78,30 @@ func TestMain(m *testing.M) {
 						}
 					}
 					if name == "settings-windows.png" {
-						for page, file := range map[string]string{"电源": "power", "电池": "battery", "屏幕": "screen", "曲线": "curve", "监控": "meters", "按键": "keys", "提示": "osd-settings", "触控板": "touchpad", "滑动": "edges", "按压": "pressure"} {
-							if page == "滑动" || page == "按压" {
-								app.page.Set("触控板")
-								app.configure(func(c *settings) { c.Gestures.Edges = true })
-								app.pad.tab.Set(page)
-							} else {
-								app.pad.tab.Set("防误触")
-								app.page.Set(page)
-							}
+						for _, lang := range []language{englishUS, chinese} {
+							app.configure(func(c *settings) { c.Language = lang })
+							for page, file := range map[string]string{"常规": "settings", "功能": "features", "性能": "power", "电池": "battery", "屏幕": "screen", "曲线": "curve", "监控": "meters", "按键": "keys", "提示": "osd-settings", "触控板": "touchpad", "滑动": "edges", "按压": "pressure"} {
+								if page == "滑动" || page == "按压" {
+									app.page.Set("触控板")
+									app.configure(func(c *settings) { c.Gestures.Edges = true })
+									app.pad.tab.Set(page)
+								} else {
+									app.pad.tab.Set("防误触")
+									app.page.Set(page)
+								}
 
-							data, err := window.CapturePage()
-							if err != nil {
-								failure = err
-								return
-							}
-							if err = os.WriteFile(filepath.Join(filepath.Dir(path), file+"-windows.png"), data, 0600); err != nil {
-								failure = err
-								return
+								data, err := window.CapturePage()
+								if err != nil {
+									failure = err
+									return
+								}
+								if lang == englishUS {
+									file += "-en"
+								}
+								if err = os.WriteFile(filepath.Join(filepath.Dir(path), file+"-windows.png"), data, 0600); err != nil {
+									failure = err
+									return
+								}
 							}
 						}
 					}

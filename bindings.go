@@ -40,7 +40,12 @@ func validBindings(bindings [keyCount]string) bool {
 
 func choose(p palette, label, current string, options []string, change func(string)) {
 	sel := ui.NewSignal(current)
-	ui.Select(sel, options).Label("选择"+label).Style(s.Width(206), s.Height(32), s.Background(p.cell), s.TextColor(p.text), s.BorderColor(p.border))
+	ui.SelectNamed(sel, options, func(value string) string {
+		if label == "温度来源" && value != "热点" {
+			return value
+		}
+		return p.tr(value)
+	}).Label(p.tr("选择"+label)).Style(s.Width(206), s.Height(32), s.Background(p.cell), s.TextColor(p.text), s.BorderColor(p.border))
 	ui.Watch(sel.Get, func(v, prev string) {
 		if prev != "" && v != prev {
 			change(v)
@@ -162,7 +167,7 @@ func (a *panel) runAction(action string, launch hw.LaunchTarget) {
 	}
 }
 
-func (a *panel) launchEditor(i int, initial hw.LaunchTarget, note func(string), line func(string, func()), option func(string, string, bool, func())) {
+func (a *panel) launchEditor(p palette, i int, initial hw.LaunchTarget, note func(string), line func(string, func()), option func(string, string, bool, func())) {
 	path, args := ui.NewSignal(initial.Path), ui.NewSignal(initial.Arguments)
 	errorText := ui.NewSignal("")
 	name := "触控板重按"
@@ -171,14 +176,14 @@ func (a *panel) launchEditor(i int, initial hw.LaunchTarget, note func(string), 
 	}
 	note(name + " · 自定义启动")
 	line("程序或文档", func() {
-		ui.TextInput(path).Placeholder("文件完整路径或 https:// 地址").Label("启动目标").Style(s.Width(452), s.Height(36))
+		ui.TextInput(path).Placeholder(p.tr("文件完整路径或 https:// 地址")).Label(p.tr("启动目标")).Style(s.Width(452), s.Height(36))
 	})
 	note("可使用 %USERPROFILE% 等环境变量。含空格的路径不需要引号。")
 	line("启动参数", func() {
-		ui.TextInput(args).Placeholder("可选，仅用于程序").Label("启动参数输入").Style(s.Width(452), s.Height(36))
+		ui.TextInput(args).Placeholder(p.tr("可选，仅用于程序")).Label(p.tr("启动参数输入")).Style(s.Width(452), s.Height(36))
 	})
 	note("程序以当前桌面用户的普通权限运行。模拟模式不会打开目标。")
-	ui.Text(errorText)
+	p.dynamic(errorText.Get)
 	line("操作", func() {
 		option("保存启动目标", "保存", true, func() {
 			t := hw.LaunchTarget{Path: strings.Trim(strings.TrimSpace(path.Peek()), `"`), Arguments: strings.TrimSpace(args.Peek())}
@@ -199,4 +204,27 @@ func (a *panel) launchEditor(i int, initial hw.LaunchTarget, note func(string), 
 		})
 		option("取消编辑", "取消", false, func() { a.editingKey.Set(-1) })
 	})
+}
+
+func (c settings) allowsAction(action string) bool {
+	switch action {
+	case "触控板":
+		return !c.Pad.Hidden
+	case "触摸屏":
+		return !c.Screen.Hidden
+	case "保持唤醒":
+		return !c.HideAwake
+	case "循环刷新率":
+		return !c.HideRate
+	}
+	return true
+}
+func (c settings) availableActions() []string {
+	return slices.DeleteFunc(slices.Clone(actions), func(action string) bool { return !c.allowsAction(action) })
+}
+func (c settings) activeAction(action string) string {
+	if !c.allowsAction(action) {
+		return "无动作"
+	}
+	return action
 }
